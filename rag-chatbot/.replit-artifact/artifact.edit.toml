@@ -1,0 +1,12 @@
+kind = "web"
+previewPath = "/"
+title = "RAG Chatbot"
+version = "1.0.0"
+
+[[services]]
+localPort = 5000
+name = "RAG Chatbot"
+paths = ["/"]
+
+[services.development]
+run = "cd rag-chatbot && streamlit run app.py --server.port 5000 --server.headless true"
