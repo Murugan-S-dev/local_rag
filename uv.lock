@@ -3368,6 +3368,7 @@ dependencies = [
     { name = "langchain-ollama" },
     { name = "langchain-openai" },
     { name = "langgraph" },
+    { name = "onnxruntime" },
     { name = "openpyxl" },
     { name = "pandas" },
     { name = "pillow" },
@@ -3382,6 +3383,7 @@ dependencies = [
     { name = "scikit-learn" },
     { name = "streamlit" },
     { name = "tiktoken" },
+    { name = "tokenizers" },
 ]
 
 [package.metadata]
@@ -3395,6 +3397,7 @@ requires-dist = [
     { name = "langchain-ollama", specifier = ">=1.1.0" },
     { name = "langchain-openai", specifier = ">=1.2.1" },
     { name = "langgraph", specifier = ">=1.2.0" },
+    { name = "onnxruntime", specifier = ">=1.26.0" },
     { name = "openpyxl", specifier = ">=3.1.5" },
     { name = "pandas", specifier = ">=3.0.3" },
     { name = "pillow", specifier = ">=12.2.0" },
@@ -3409,6 +3412,7 @@ requires-dist = [
     { name = "scikit-learn", specifier = ">=1.8.0" },
     { name = "streamlit", specifier = ">=1.57.0" },
     { name = "tiktoken", specifier = ">=0.13.0" },
+    { name = "tokenizers", specifier = ">=0.23.1" },
 ]
 
 [[package]]

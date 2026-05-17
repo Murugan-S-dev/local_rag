@@ -64,10 +64,11 @@ class EmbeddingConfig:
     label: str
 
 EMBEDDING_OPTIONS: list[EmbeddingConfig] = [
-    EmbeddingConfig("sentence-transformers", "all-MiniLM-L6-v2", "MiniLM L6 (Local, Fast)"),
-    EmbeddingConfig("ollama", "nomic-embed-text", "Nomic Embed (Local, Ollama)"),
+    EmbeddingConfig("chromadb", "onnx-miniLM-l6-v2", "ChromaDB ONNX MiniLM (Default, Offline)"),
+    EmbeddingConfig("ollama", "nomic-embed-text", "Nomic Embed (Ollama, Local)"),
     EmbeddingConfig("openai", "text-embedding-3-small", "OpenAI Embed Small (Cloud)"),
     EmbeddingConfig("openai", "text-embedding-3-large", "OpenAI Embed Large (Cloud)"),
+    EmbeddingConfig("tfidf", "tfidf-384", "TF-IDF 384-dim (Offline Fallback)"),
 ]
 
 DEFAULT_EMBEDDING = EMBEDDING_OPTIONS[0]
@@ -139,7 +140,13 @@ SESSION_DEFAULTS: dict = {
     },
     "chunk_size": CHUNK_SIZE,
     "chunk_overlap": CHUNK_OVERLAP,
-    "embedding_label": "",
+    "embedding_label": EMBEDDING_OPTIONS[0].label if True else "",
+    "memory_enabled": True,
+    "show_sources": True,
+    "session_id": "",
+    "export_fmt": "Markdown",
+    "wiki_filter": "",
+    "wiki_model_select": LOCAL_MODELS[0].id,
 }
 
 # ---------------------------------------------------------------------------
