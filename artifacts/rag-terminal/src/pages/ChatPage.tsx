@@ -2,120 +2,218 @@ import { useEffect, useRef } from "react";
 import { useAppStore } from "../store/appStore";
 import { ChatMessageBlock } from "../components/ChatMessage";
 import { ChatInput } from "../components/ChatInput";
-import { Terminal } from "lucide-react";
-
-const WELCOME = `Welcome to RAG Terminal — a local-first AI knowledge assistant.
-
-  Available modes:
-  ─────────────────────────────────────────────────────
-  RAG    → Search and answer from your uploaded documents
-  WIKI   → Query your compiled LLM knowledge wiki
-  AGENT  → Autonomous reasoning with tools (calc, web, RAG…)
-  CHAT   → Direct conversation with the selected model
-  ─────────────────────────────────────────────────────
-
-  Quick start:
-  1. Upload documents on the Documents page
-  2. Select RAG mode and ask a question
-  3. For local models, ensure Ollama is running: ollama serve
-
-  Type your first message below to begin.`;
+import { fetchChat, fetchChats, createChat } from "../lib/api";
+import { Download, MessageSquarePlus, Bot } from "lucide-react";
 
 export function ChatPage() {
-  const { messages, modelId, mode } = useAppStore();
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const {
+    messages, setMessages, clearMessages,
+    currentProjectId, currentChatId, setCurrentChatId,
+    chats, setChats,
+    currentMode,
+    isStreaming,
+    projects,
+  } = useAppStore();
 
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const loadedChatId = useRef<string | null>(null);
+
+  // Load messages when chat changes
+  useEffect(() => {
+    if (!currentProjectId || !currentChatId) return;
+    if (loadedChatId.current === currentChatId) return;
+    loadedChatId.current = currentChatId;
+    fetchChat(currentProjectId, currentChatId)
+      .then((data) => {
+        setMessages(data.messages ?? []);
+      })
+      .catch(() => {});
+  }, [currentChatId, currentProjectId]);
+
+  // Reset loaded ref when chat changes
+  useEffect(() => {
+    loadedChatId.current = null;
+  }, [currentChatId]);
+
+  // Auto-scroll
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  }, [messages.length, isStreaming]);
+
+  const handleNewChat = async () => {
+    if (!currentProjectId) return;
+    const chat = await createChat(currentProjectId).catch(() => null);
+    if (!chat) return;
+    const { chats: cs } = await fetchChats(currentProjectId).catch(() => ({ chats: [] }));
+    setChats(cs);
+    setCurrentChatId(chat.id);
+    clearMessages();
+  };
+
+  const handleDownload = () => {
+    if (!messages.length) return;
+    const project = projects.find((p) => p.id === currentProjectId);
+    const chat = chats.find((c) => c.id === currentChatId);
+    const title = chat?.title ?? "conversation";
+
+    const md = [
+      `# ${title}`,
+      `**Project:** ${project?.name ?? "—"}`,
+      `**Date:** ${new Date().toLocaleDateString()}`,
+      "",
+      ...messages
+        .filter((m) => m.role !== "system")
+        .map((m) => {
+          const label = m.role === "user" ? "**You**" : "**Assistant**";
+          const time = m.timestamp ? ` *(${new Date(m.timestamp).toLocaleTimeString()})* ` : "";
+          const sources =
+            m.sources?.length
+              ? `\n\n> Sources: ${m.sources.map((s) => s.name ?? s.title ?? "?").join(", ")}`
+              : "";
+          return `${label}${time}\n\n${m.content}${sources}`;
+        })
+        .join("\n\n---\n\n"),
+    ].join("\n");
+
+    const blob = new Blob([md], { type: "text/markdown" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${title.replace(/[^a-z0-9]/gi, "_").toLowerCase()}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const visibleMessages = messages.filter((m) => m.role !== "system");
+  const project = projects.find((p) => p.id === currentProjectId);
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
-      {/* Messages area */}
-      <div className="flex-1 overflow-y-auto px-4 py-2">
-        {messages.length === 0 ? (
-          <WelcomeScreen welcome={WELCOME} />
-        ) : (
-          <div className="max-w-3xl mx-auto">
-            {messages.map((msg, i) => (
-              <ChatMessageBlock key={msg.id} message={msg} index={i} />
-            ))}
-          </div>
-        )}
-        <div ref={bottomRef} />
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
+      {/* Chat toolbar */}
+      <div style={{
+        height: 40, display: "flex", alignItems: "center", justifyContent: "space-between",
+        padding: "0 16px",
+        borderBottom: "1px solid hsl(var(--border-subtle))",
+        background: "hsl(var(--bg-surface))",
+        flexShrink: 0,
+      }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <span style={{ fontSize: ".8rem", color: "hsl(var(--text-muted))" }}>
+            {project ? project.name : "No project selected"}
+          </span>
+          {visibleMessages.length > 0 && (
+            <span style={{ fontSize: ".72rem", color: "hsl(var(--text-faint))", background: "hsl(var(--bg-elevated))", borderRadius: 999, padding: "1px 6px" }}>
+              {visibleMessages.length} messages
+            </span>
+          )}
+        </div>
+        <div style={{ display: "flex", gap: 4 }}>
+          {visibleMessages.length > 0 && (
+            <button className="btn-icon" onClick={handleDownload} title="Download conversation as Markdown">
+              <Download size={14} />
+            </button>
+          )}
+          <button className="btn-icon" onClick={() => void handleNewChat()} title="New chat">
+            <MessageSquarePlus size={14} />
+          </button>
+        </div>
       </div>
 
-      {/* Input bar */}
-      <div className="max-w-3xl mx-auto w-full px-4">
-        <ChatInput />
+      {/* Messages area */}
+      <div style={{ flex: 1, overflowY: "auto", padding: "20px 0" }}>
+        {visibleMessages.length === 0 ? (
+          <EmptyState
+            projectName={project?.name}
+            onNewChat={() => void handleNewChat()}
+            currentProjectId={currentProjectId}
+            currentChatId={currentChatId}
+            currentMode={currentMode}
+          />
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 16, padding: "0 20px", maxWidth: 820, margin: "0 auto" }}>
+            {visibleMessages.map((msg) => (
+              <ChatMessageBlock key={msg.id} msg={msg} />
+            ))}
+            <div ref={bottomRef} />
+          </div>
+        )}
       </div>
+
+      {/* Input */}
+      <ChatInput />
     </div>
   );
 }
 
-function WelcomeScreen({ welcome }: { welcome: string }) {
-  return (
-    <div className="max-w-3xl mx-auto pt-8 pb-4">
-      <div className="flex items-center gap-3 mb-6">
-        <Terminal className="w-5 h-5 text-primary" />
-        <span className="text-primary font-bold tracking-widest text-sm uppercase">
-          RAG Terminal
-        </span>
-        <span className="text-[10px] text-muted-foreground bg-muted px-2 py-0.5 rounded font-mono">
-          v2.0
-        </span>
+function EmptyState({ projectName, onNewChat, currentProjectId, currentChatId, currentMode }: {
+  projectName?: string;
+  onNewChat: () => void;
+  currentProjectId: string | null;
+  currentChatId: string | null;
+  currentMode: string;
+}) {
+  if (!currentProjectId) {
+    return (
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 40, gap: 12 }}>
+        <Bot size={40} style={{ color: "hsl(var(--text-faint))" }} />
+        <p style={{ color: "hsl(var(--text-muted))", fontSize: ".9rem", textAlign: "center" }}>
+          Select a project from the sidebar to get started.
+        </p>
       </div>
-      <pre className="text-xs text-muted-foreground/80 font-mono leading-relaxed whitespace-pre-wrap border border-border/50 rounded p-4 bg-muted/20">
-        {welcome}
-      </pre>
-      <div className="mt-4 grid grid-cols-2 gap-2">
-        {[
-          { cmd: "What documents have I uploaded?", label: "List documents" },
-          { cmd: "Summarize the main topics in my knowledge base", label: "Summarize KB" },
-          { cmd: "Search for information about machine learning", label: "Search docs" },
-          { cmd: "What can you help me with?", label: "Capabilities" },
-        ].map((s) => (
-          <SuggestionChip key={s.label} cmd={s.cmd} label={s.label} />
+    );
+  }
+
+  if (!currentChatId) {
+    return (
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 40, gap: 12 }}>
+        <Bot size={40} style={{ color: "hsl(var(--primary))", opacity: .7 }} />
+        <div style={{ textAlign: "center" }}>
+          <p style={{ color: "hsl(var(--text))", fontSize: "1rem", fontWeight: 600 }}>
+            {projectName ?? "Project"}
+          </p>
+          <p style={{ color: "hsl(var(--text-muted))", fontSize: ".85rem", marginTop: 4 }}>
+            Start a new chat to begin.
+          </p>
+        </div>
+        <button className="btn-primary" onClick={onNewChat} style={{ marginTop: 4, display: "flex", alignItems: "center", gap: 6 }}>
+          <MessageSquarePlus size={14} />
+          New Chat
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 40, gap: 12 }}>
+      <Bot size={36} style={{ color: "hsl(var(--primary))", opacity: .7 }} />
+      <div style={{ textAlign: "center" }}>
+        <p style={{ color: "hsl(var(--text))", fontSize: ".95rem", fontWeight: 600 }}>
+          {projectName}
+        </p>
+        <p style={{ color: "hsl(var(--text-muted))", fontSize: ".82rem", marginTop: 4 }}>
+          Mode: <span style={{ color: "hsl(var(--primary))", fontWeight: 600 }}>{currentMode.toUpperCase()}</span>
+          {" "}· Type a message below to begin.
+        </p>
+      </div>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center", marginTop: 8 }}>
+        {["Summarize my documents", "What topics are covered?", "List all documents", "Key concepts"].map((s) => (
+          <span
+            key={s}
+            className="btn-ghost"
+            style={{ cursor: "pointer", fontSize: ".78rem" }}
+            onClick={() => {
+              const ta = document.querySelector<HTMLTextAreaElement>(".chat-input-wrap textarea");
+              if (ta) {
+                ta.value = s;
+                ta.dispatchEvent(new Event("input", { bubbles: true }));
+                ta.focus();
+              }
+            }}
+          >
+            {s}
+          </span>
         ))}
       </div>
     </div>
-  );
-}
-
-function SuggestionChip({ cmd, label }: { cmd: string; label: string }) {
-  const { addMessage, updateLastMessage, setStreaming, mode, modelId, sessionId, memoryEnabled, addAnalyticsRecord } = useAppStore();
-
-  const handleClick = async () => {
-    const { streamChat } = await import("../lib/api");
-    const id = Math.random().toString(36).slice(2);
-    addMessage({ id, role: "user", content: cmd, timestamp: new Date().toISOString(), mode });
-    const aid = Math.random().toString(36).slice(2);
-    addMessage({ id: aid, role: "assistant", content: "", timestamp: new Date().toISOString(), mode, isStreaming: true, sources: [] });
-    setStreaming(true);
-    let full = "";
-    const t0 = performance.now();
-    try {
-      for await (const tok of streamChat(cmd, modelId, mode, sessionId, memoryEnabled, (src) => updateLastMessage({ sources: src }))) {
-        full += tok;
-        updateLastMessage({ content: full });
-      }
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : String(e);
-      updateLastMessage({ content: `**Error:** ${msg}`, error: true });
-    } finally {
-      updateLastMessage({ isStreaming: false });
-      setStreaming(false);
-      addAnalyticsRecord({ timestamp: new Date().toISOString(), query: cmd, model_id: modelId, mode, latency_ms: Math.round(performance.now() - t0), tokens: Math.round(full.length / 4) });
-    }
-  };
-
-  return (
-    <button
-      onClick={handleClick}
-      className="text-left text-xs text-muted-foreground hover:text-foreground border border-border hover:border-primary/30
-                 rounded p-2.5 transition-colors duration-150 bg-muted/10 hover:bg-muted/40"
-    >
-      <span className="text-primary mr-1">→</span> {label}
-    </button>
   );
 }

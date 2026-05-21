@@ -1,189 +1,201 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAppStore } from "../store/appStore";
 import { fetchHealth, fetchModels } from "../lib/api";
-import type { ChatMode } from "../lib/types";
-import { Terminal, Cpu, FileText, BookOpen, Wifi, WifiOff, ChevronRight } from "lucide-react";
-
-const MODES: { key: ChatMode; label: string }[] = [
-  { key: "rag", label: "RAG" },
-  { key: "wiki", label: "WIKI" },
-  { key: "agent", label: "AGENT" },
-  { key: "chat", label: "CHAT" },
-];
+import { Bot, ChevronDown, Zap } from "lucide-react";
 
 export function TopBar() {
   const {
-    mode, setMode,
     status, setStatus,
-    models, setModels, setOllamaRunning, ollamaRunning,
-    modelId, setModelId,
-    isStreaming,
-    messages,
+    models, setModels, setOllamaRunning,
+    currentModelId, setCurrentModelId,
+    sessionTokens,
+    projects, currentProjectId,
+    chats, currentChatId,
   } = useAppStore();
 
-  // Poll health every 15s
+  const [modelOpen, setModelOpen] = useState(false);
+  const dropRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     const poll = async () => {
       try {
         const h = await fetchHealth();
         setStatus(h);
-      } catch { /* backend not up yet */ }
+      } catch { /* offline */ }
+      try {
+        const { models: ms, ollama_running } = await fetchModels();
+        setModels(ms);
+        setOllamaRunning(ollama_running);
+      } catch { /* ignore */ }
     };
-    poll();
-    const id = setInterval(poll, 15000);
+    void poll();
+    const id = setInterval(poll, 30_000);
     return () => clearInterval(id);
-  }, [setStatus]);
+  }, [setStatus, setModels, setOllamaRunning]);
 
-  // Load models once
   useEffect(() => {
-    fetchModels()
-      .then((r) => { setModels(r.models); setOllamaRunning(r.ollama_running); })
-      .catch(() => {});
-  }, [setModels, setOllamaRunning]);
+    const handler = (e: MouseEvent) => {
+      if (dropRef.current && !dropRef.current.contains(e.target as Node)) {
+        setModelOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
 
-  const currentModel = models.find((m) => m.id === modelId);
-  const docs = status?.docs?.total_chunks ?? 0;
-  const wiki = status?.wiki?.page_count ?? 0;
+  const availableModels = models.filter((m) => m.status === "available");
+  const currentModel = models.find((m) => m.id === currentModelId);
 
-  return (
-    <header className="topbar-glow h-10 flex items-center gap-0 px-3 border-b border-border bg-card/60 backdrop-blur-sm flex-shrink-0 select-none z-10">
-      {/* Logo */}
-      <div className="flex items-center gap-2 pr-4 border-r border-border mr-2">
-        <Terminal className="w-3.5 h-3.5 text-primary" strokeWidth={2.5} />
-        <span className="text-xs font-bold text-foreground tracking-widest uppercase">
-          RAG<span className="text-primary">Terminal</span>
-        </span>
-      </div>
+  const ollama = status?.ollama;
+  const ollamaOnline = ollama?.running ?? false;
 
-      {/* Mode pills */}
-      <div className="flex items-center gap-0.5 pr-4 border-r border-border mr-2">
-        {MODES.map((m) => (
-          <button
-            key={m.key}
-            onClick={() => setMode(m.key)}
-            className={`mode-pill ${mode === m.key ? "mode-pill-active" : "mode-pill-inactive"}`}
-          >
-            {m.label}
-          </button>
-        ))}
-      </div>
+  const currentProject = projects.find((p) => p.id === currentProjectId);
+  const currentChat = chats.find((c) => c.id === currentChatId);
 
-      {/* Model selector */}
-      <div className="flex items-center gap-1.5 pr-4 border-r border-border mr-2 min-w-0">
-        <Cpu className="w-3 h-3 text-muted-foreground flex-shrink-0" />
-        <ModelSelector models={models} modelId={modelId} setModelId={setModelId} currentModel={currentModel} />
-      </div>
+  const providerColor = (provider: string) => {
+    if (provider === "openai") return "#10a37f";
+    if (provider === "anthropic") return "#d97706";
+    if (provider === "google") return "#4285f4";
+    if (provider === "groq") return "#f97316";
+    return "#22c55e";
+  };
 
-      {/* Spacer */}
-      <div className="flex-1" />
-
-      {/* Stats */}
-      <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
-        {docs > 0 && (
-          <span className="flex items-center gap-1">
-            <FileText className="w-3 h-3" />
-            {docs.toLocaleString()} chunks
-          </span>
-        )}
-        {wiki > 0 && (
-          <span className="flex items-center gap-1">
-            <BookOpen className="w-3 h-3" />
-            {wiki} pages
-          </span>
-        )}
-        {messages.length > 0 && (
-          <span className="text-muted-foreground">{messages.length} msgs</span>
-        )}
-      </div>
-
-      {/* Ollama status */}
-      <div className="flex items-center gap-1.5 pl-3 border-l border-border ml-2">
-        <span
-          className={`inline-block w-1.5 h-1.5 rounded-full flex-shrink-0 ${
-            ollamaRunning ? "dot-green" : "dot-red"
-          }`}
-        />
-        <span className="text-[10px] font-medium text-muted-foreground">
-          {ollamaRunning ? "OLLAMA" : "OFFLINE"}
-        </span>
-      </div>
-
-      {/* Streaming indicator */}
-      {isStreaming && (
-        <div className="flex items-center gap-1 pl-3 border-l border-border ml-2">
-          <span className="inline-block w-1.5 h-1.5 rounded-full dot-amber cursor-blink" />
-          <span className="text-[10px] text-amber-400 font-medium">STREAMING</span>
-        </div>
-      )}
-    </header>
-  );
-}
-
-function ModelSelector({ models, modelId, setModelId, currentModel }: {
-  models: import("../lib/types").Model[];
-  modelId: string;
-  setModelId: (id: string) => void;
-  currentModel?: import("../lib/types").Model;
-}) {
-  if (!models.length) {
-    return <span className="text-xs text-muted-foreground">{modelId}</span>;
-  }
-
-  const available = models.filter((m) => m.status === "available");
-  const display = currentModel?.label ?? modelId;
+  const modelDotColor = (model: typeof currentModel) => {
+    if (!model) return "hsl(var(--text-faint))";
+    if (model.status === "available") return providerColor(model.provider);
+    if (model.status === "offline" || model.status === "no_key") return "#ef4444";
+    return "#f59e0b";
+  };
 
   return (
-    <div className="relative group">
-      <button className="flex items-center gap-1 text-xs text-foreground hover:text-primary transition-colors">
-        <span className={`provider-badge provider-${currentModel?.provider ?? "ollama"}`}>
-          {currentModel?.provider ?? "?"}
+    <div className="topbar">
+      {/* Left – Breadcrumb */}
+      <div style={{ display: "flex", alignItems: "center", gap: 6, flex: 1, minWidth: 0 }}>
+        <Bot size={16} style={{ color: "hsl(var(--primary))", flexShrink: 0 }} />
+        <span style={{ fontSize: ".82rem", color: "hsl(var(--text-faint))", fontWeight: 600 }}>
+          RAG
         </span>
-        <span className="max-w-[120px] truncate">{display}</span>
-        <ChevronRight className="w-3 h-3 text-muted-foreground rotate-90" />
-      </button>
+        {currentProject && (
+          <>
+            <span style={{ color: "hsl(var(--border))", fontSize: ".75rem" }}>/</span>
+            <span style={{ fontSize: ".82rem", color: "hsl(var(--text-muted))", maxWidth: 120, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {currentProject.name}
+            </span>
+          </>
+        )}
+        {currentChat && (
+          <>
+            <span style={{ color: "hsl(var(--border))", fontSize: ".75rem" }}>/</span>
+            <span style={{ fontSize: ".82rem", color: "hsl(var(--text))", maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {currentChat.title}
+            </span>
+          </>
+        )}
+      </div>
 
-      {/* Dropdown */}
-      <div className="absolute top-full left-0 mt-1 bg-card border border-border rounded shadow-lg
-                      invisible group-hover:visible opacity-0 group-hover:opacity-100
-                      transition-all duration-150 z-50 min-w-[200px] max-h-72 overflow-y-auto">
-        <div className="px-2 pt-2 pb-1">
-          <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mb-1">Local (Ollama)</p>
-          {models.filter((m) => m.provider === "ollama").map((m) => (
-            <ModelOption key={m.id} model={m} selected={m.id === modelId} onSelect={setModelId} />
-          ))}
-        </div>
-        <div className="border-t border-border px-2 py-1">
-          <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mb-1 mt-1">Cloud</p>
-          {models.filter((m) => m.provider !== "ollama").map((m) => (
-            <ModelOption key={m.id} model={m} selected={m.id === modelId} onSelect={setModelId} />
-          ))}
+      {/* Center – LLM switcher */}
+      <div ref={dropRef} style={{ position: "relative" }}>
+        <button
+          onClick={() => setModelOpen((o) => !o)}
+          style={{
+            display: "flex", alignItems: "center", gap: 6,
+            padding: "4px 10px",
+            background: "hsl(var(--bg-elevated))",
+            border: "1px solid hsl(var(--border))",
+            borderRadius: 8,
+            cursor: "pointer",
+            color: "hsl(var(--text))",
+            fontSize: ".8rem",
+            fontWeight: 500,
+            transition: "border-color .15s",
+          }}
+          onMouseEnter={(e) => (e.currentTarget.style.borderColor = "hsl(var(--ring))")}
+          onMouseLeave={(e) => (e.currentTarget.style.borderColor = "hsl(var(--border))")}
+        >
+          {currentModel ? (
+            <>
+              <span
+                style={{
+                  width: 7, height: 7, borderRadius: "50%", flexShrink: 0,
+                  background: modelDotColor(currentModel),
+                  boxShadow: `0 0 5px ${modelDotColor(currentModel)}88`,
+                }}
+              />
+              <span style={{ maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {currentModel.label}
+              </span>
+            </>
+          ) : (
+            <span style={{ color: "hsl(var(--text-muted))" }}>Select model</span>
+          )}
+          <ChevronDown size={12} style={{ color: "hsl(var(--text-faint))", flexShrink: 0 }} />
+        </button>
+
+        {modelOpen && (
+          <div style={{
+            position: "absolute", top: "calc(100% + 6px)", right: 0,
+            background: "hsl(var(--bg-surface))",
+            border: "1px solid hsl(var(--border))",
+            borderRadius: 10, padding: 6, minWidth: 220,
+            boxShadow: "var(--shadow)",
+            zIndex: 200,
+            maxHeight: 280, overflowY: "auto",
+          }}>
+            {availableModels.length === 0 && (
+              <div style={{ padding: "8px 10px", fontSize: ".78rem", color: "hsl(var(--text-muted))" }}>
+                No models available. Add API keys in Settings.
+              </div>
+            )}
+            {["ollama", "openai", "anthropic", "google", "groq"].map((provider) => {
+              const group = availableModels.filter((m) => m.provider === provider);
+              if (!group.length) return null;
+              return (
+                <div key={provider}>
+                  <div style={{ padding: "4px 8px 2px", fontSize: ".66rem", fontWeight: 700, letterSpacing: ".06em", textTransform: "uppercase", color: "hsl(var(--text-faint))" }}>
+                    {provider}
+                  </div>
+                  {group.map((m) => (
+                    <button
+                      key={m.id}
+                      onClick={() => { setCurrentModelId(m.id); setModelOpen(false); }}
+                      style={{
+                        display: "flex", alignItems: "center", gap: 8,
+                        width: "100%", padding: "6px 8px", textAlign: "left",
+                        background: m.id === currentModelId ? "hsl(var(--bg-hover))" : "transparent",
+                        border: "none", borderRadius: 7, cursor: "pointer",
+                        color: m.id === currentModelId ? "hsl(var(--primary))" : "hsl(var(--text))",
+                        fontSize: ".82rem",
+                        transition: "background .1s",
+                      }}
+                      onMouseEnter={(e) => { if (m.id !== currentModelId) e.currentTarget.style.background = "hsl(var(--bg-elevated))"; }}
+                      onMouseLeave={(e) => { if (m.id !== currentModelId) e.currentTarget.style.background = "transparent"; }}
+                    >
+                      <span style={{ width: 7, height: 7, borderRadius: "50%", flexShrink: 0, background: providerColor(provider) }} />
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Right – Status indicators */}
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        {sessionTokens > 0 && (
+          <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: ".73rem", color: "hsl(var(--text-faint))" }}>
+            <Zap size={11} />
+            <span>{sessionTokens.toLocaleString()} tok</span>
+          </div>
+        )}
+        <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+          <span className={`status-dot ${ollamaOnline ? "online" : "offline"}`} />
+          <span style={{ fontSize: ".72rem", color: "hsl(var(--text-faint))" }}>
+            {ollamaOnline ? `Ollama ${ollama?.model_count ?? 0}` : "Ollama offline"}
+          </span>
         </div>
       </div>
     </div>
-  );
-}
-
-function ModelOption({ model, selected, onSelect }: {
-  model: import("../lib/types").Model;
-  selected: boolean;
-  onSelect: (id: string) => void;
-}) {
-  const statusColor =
-    model.status === "available" ? "dot-green"
-    : model.status === "pending" ? "dot-amber"
-    : "dot-red";
-
-  return (
-    <button
-      onClick={() => onSelect(model.id)}
-      className={`w-full flex items-center gap-2 px-2 py-1 rounded text-xs text-left transition-colors duration-100
-                  ${selected ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted"}`}
-    >
-      <span className={`inline-block w-1.5 h-1.5 rounded-full flex-shrink-0 ${statusColor}`} />
-      <span className="flex-1 truncate">{model.label}</span>
-      {model.tags.slice(1, 2).map((t) => (
-        <span key={t} className="text-[9px] text-muted-foreground">{t}</span>
-      ))}
-    </button>
   );
 }

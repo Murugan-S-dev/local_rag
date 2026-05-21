@@ -152,14 +152,21 @@ def compile_wiki_for_document(
     source_file: str,
     model_id: str,
     progress_callback=None,
+    wiki_dir: Path | None = None,
+    collection_name: str | None = None,
 ) -> list[WikiPage]:
+    _wiki_dir = wiki_dir or WIKI_DIR
+    _collection_name = collection_name or CHROMA_WIKI_COLLECTION
+    _wiki_dir.mkdir(parents=True, exist_ok=True)
+
     if not doc_chunks:
         return []
 
     chunk_texts = [c["text"] for c in doc_chunks]
 
     if len(chunk_texts) < WIKI_MIN_CHUNKS_FOR_CONCEPT:
-        return _make_summary_page_only(chunk_texts, source_file)
+        return _make_summary_page_only(chunk_texts, source_file,
+                                        wiki_dir=_wiki_dir, collection_name=_collection_name)
 
     _prog(progress_callback, 0.1, "Extracting concepts with LLM…")
     extracted = extract_concepts(chunk_texts, model_id, source_file)
@@ -194,30 +201,37 @@ def compile_wiki_for_document(
         pages.append(summary_page)
 
     _prog(progress_callback, 0.8, "Saving wiki pages to disk…")
-    _save_pages(pages)
+    _save_pages(pages, wiki_dir=_wiki_dir)
     _prog(progress_callback, 0.95, "Storing in wiki vector database…")
-    _store_in_chroma(pages)
-    _rebuild_index()
+    _store_in_chroma(pages, collection_name=_collection_name)
+    _rebuild_index(wiki_dir=_wiki_dir)
     _prog(progress_callback, 1.0, "Wiki compiled ✓")
     return pages
 
 
-def _make_summary_page_only(chunks: list[str], source_file: str) -> list[WikiPage]:
+def _make_summary_page_only(chunks: list[str], source_file: str,
+                             wiki_dir: Path | None = None,
+                             collection_name: str | None = None) -> list[WikiPage]:
+    _wiki_dir = wiki_dir or WIKI_DIR
+    _collection_name = collection_name or CHROMA_WIKI_COLLECTION
     content = " ".join(chunks)[:800]
     page = WikiPage(title=f"Summary: {Path(source_file).stem}", content=content,
                     source_files=[source_file], page_type="summary")
-    _save_pages([page])
-    _store_in_chroma([page])
+    _save_pages([page], wiki_dir=_wiki_dir)
+    _store_in_chroma([page], collection_name=_collection_name)
     return [page]
 
 
-def _save_pages(pages: list[WikiPage]):
+def _save_pages(pages: list[WikiPage], wiki_dir: Path | None = None):
+    _wiki_dir = wiki_dir or WIKI_DIR
+    _wiki_dir.mkdir(parents=True, exist_ok=True)
     for page in pages:
-        (WIKI_DIR / f"{page.slug}.md").write_text(page.to_markdown(), encoding="utf-8")
+        (_wiki_dir / f"{page.slug}.md").write_text(page.to_markdown(), encoding="utf-8")
 
 
-def _store_in_chroma(pages: list[WikiPage]):
-    collection = get_or_create_collection(CHROMA_WIKI_COLLECTION)
+def _store_in_chroma(pages: list[WikiPage], collection_name: str | None = None):
+    _collection_name = collection_name or CHROMA_WIKI_COLLECTION
+    collection = get_or_create_collection(_collection_name)
     if collection is None:
         return
     collection.upsert(
@@ -227,8 +241,9 @@ def _store_in_chroma(pages: list[WikiPage]):
     )
 
 
-def _rebuild_index():
-    md_files = sorted(WIKI_DIR.glob("*.md"))
+def _rebuild_index(wiki_dir: Path | None = None):
+    _wiki_dir = wiki_dir or WIKI_DIR
+    md_files = sorted(_wiki_dir.glob("*.md"))
     lines = [
         "# Knowledge Wiki Index\n\n",
         f"*Last updated: {datetime.utcnow().strftime('%Y-%m-%d %H:%M')} UTC*\n\n",
@@ -239,7 +254,7 @@ def _rebuild_index():
             continue
         title = f.stem.replace("_", " ").title()
         lines.append(f"| [{title}]({f.name}) | — | — |\n")
-    (WIKI_DIR / "index.md").write_text("".join(lines), encoding="utf-8")
+    (_wiki_dir / "index.md").write_text("".join(lines), encoding="utf-8")
 
 
 def _prog(callback, frac, msg):
@@ -248,11 +263,13 @@ def _prog(callback, frac, msg):
 
 
 # ---------------------------------------------------------------------------
-# Wiki search
+# Wiki search & management
 # ---------------------------------------------------------------------------
 
-def search_wiki(query: str, n_results: int = 5) -> list[dict]:
-    collection = get_or_create_collection(CHROMA_WIKI_COLLECTION)
+def search_wiki(query: str, n_results: int = 5,
+                collection_name: str | None = None) -> list[dict]:
+    _collection_name = collection_name or CHROMA_WIKI_COLLECTION
+    collection = get_or_create_collection(_collection_name)
     if collection is None or collection.count() == 0:
         return []
     try:
@@ -274,8 +291,11 @@ def search_wiki(query: str, n_results: int = 5) -> list[dict]:
         return []
 
 
-def list_wiki_pages() -> list[dict]:
-    md_files = sorted(WIKI_DIR.glob("*.md"), reverse=True)
+def list_wiki_pages(wiki_dir: Path | None = None) -> list[dict]:
+    _wiki_dir = wiki_dir or WIKI_DIR
+    if not _wiki_dir.exists():
+        return []
+    md_files = sorted(_wiki_dir.glob("*.md"), reverse=True)
     pages = []
     for f in md_files:
         if f.name == "index.md":
@@ -290,13 +310,18 @@ def list_wiki_pages() -> list[dict]:
     return pages
 
 
-def read_wiki_page(slug: str) -> str | None:
-    path = WIKI_DIR / f"{slug}.md"
+def read_wiki_page(slug: str, wiki_dir: Path | None = None) -> str | None:
+    _wiki_dir = wiki_dir or WIKI_DIR
+    path = _wiki_dir / f"{slug}.md"
     return path.read_text(encoding="utf-8") if path.exists() else None
 
 
-def delete_wiki_pages_for_source(source_file: str) -> int:
-    collection = get_or_create_collection(CHROMA_WIKI_COLLECTION)
+def delete_wiki_pages_for_source(source_file: str,
+                                  wiki_dir: Path | None = None,
+                                  collection_name: str | None = None) -> int:
+    _wiki_dir = wiki_dir or WIKI_DIR
+    _collection_name = collection_name or CHROMA_WIKI_COLLECTION
+    collection = get_or_create_collection(_collection_name)
     deleted = 0
     if collection:
         try:
@@ -310,19 +335,21 @@ def delete_wiki_pages_for_source(source_file: str) -> int:
                 deleted = len(ids_to_delete)
         except Exception as e:
             logger.warning("delete_wiki_pages_for_source failed: %s", e)
-    # Also remove .md files
-    for path in WIKI_DIR.glob("*.md"):
-        try:
-            content = path.read_text(encoding="utf-8")
-            if source_file in content:
-                path.unlink()
-        except Exception:
-            pass
+    if _wiki_dir.exists():
+        for path in _wiki_dir.glob("*.md"):
+            try:
+                content = path.read_text(encoding="utf-8")
+                if source_file in content:
+                    path.unlink()
+            except Exception:
+                pass
     return deleted
 
 
-def wiki_stats() -> dict:
-    collection = get_or_create_collection(CHROMA_WIKI_COLLECTION)
-    page_count = len([f for f in WIKI_DIR.glob("*.md") if f.name != "index.md"])
+def wiki_stats(wiki_dir: Path | None = None, collection_name: str | None = None) -> dict:
+    _wiki_dir = wiki_dir or WIKI_DIR
+    _collection_name = collection_name or CHROMA_WIKI_COLLECTION
+    collection = get_or_create_collection(_collection_name)
+    page_count = len([f for f in _wiki_dir.glob("*.md") if f.name != "index.md"]) if _wiki_dir.exists() else 0
     vector_count = collection.count() if collection else 0
     return {"page_count": page_count, "vector_count": vector_count}

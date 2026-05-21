@@ -1,174 +1,187 @@
 import { useRef, useState, useCallback } from "react";
 import { useAppStore } from "../store/appStore";
-import { streamChat } from "../lib/api";
-import type { ChatMessage, ChatMode } from "../lib/types";
+import { streamChat, updateChat } from "../lib/api";
+import type { ChatMessage } from "../lib/types";
 import { Send, Square } from "lucide-react";
 
-let abortController: AbortController | null = null;
-
-function genId() {
-  return Math.random().toString(36).slice(2, 10);
-}
+const MODES = [
+  { id: "rag", label: "RAG", tip: "Search your documents" },
+  { id: "wiki", label: "Wiki", tip: "Query the compiled wiki" },
+  { id: "agent", label: "Agent", tip: "Autonomous reasoning" },
+  { id: "chat", label: "Chat", tip: "Direct conversation" },
+] as const;
 
 export function ChatInput() {
   const {
-    mode, modelId, sessionId, memoryEnabled,
-    addMessage, updateLastMessage, setStreaming, isStreaming,
+    currentMode, setCurrentMode,
+    currentModelId,
+    currentProjectId,
+    currentChatId,
+    memoryEnabled,
     messages,
-    addAnalyticsRecord,
+    addMessage,
+    updateLastMessage,
+    setStreaming,
+    isStreaming,
+    addTokens,
   } = useAppStore();
-  const [value, setValue] = useState("");
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const handleStop = () => {
-    abortController?.abort();
-    setStreaming(false);
-    updateLastMessage({ isStreaming: false });
-  };
+  const [text, setText] = useState("");
+  const abortRef = useRef<(() => void) | null>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
 
-  const handleSubmit = useCallback(async () => {
-    const query = value.trim();
-    if (!query || isStreaming) return;
-    setValue("");
-    if (textareaRef.current) textareaRef.current.style.height = "auto";
+  const submit = useCallback(async () => {
+    const q = text.trim();
+    if (!q || isStreaming) return;
+    if (!currentProjectId) {
+      alert("Select or create a project first.");
+      return;
+    }
+
+    setText("");
+    setStreaming(true);
 
     const userMsg: ChatMessage = {
-      id: genId(),
+      id: `u_${Date.now()}`,
       role: "user",
-      content: query,
+      content: q,
       timestamp: new Date().toISOString(),
-      mode,
+      mode: currentMode,
     };
-    addMessage(userMsg);
 
-    const assistantId = genId();
-    const assistantMsg: ChatMessage = {
-      id: assistantId,
+    const aiMsg: ChatMessage = {
+      id: `a_${Date.now()}`,
       role: "assistant",
       content: "",
       timestamp: new Date().toISOString(),
-      mode,
+      mode: currentMode,
       isStreaming: true,
-      sources: [],
     };
-    addMessage(assistantMsg);
-    setStreaming(true);
 
-    const t0 = performance.now();
-    let full = "";
+    addMessage(userMsg);
+    addMessage(aiMsg);
+
+    let fullContent = "";
+    let sources: ChatMessage["sources"] = [];
+    let aborted = false;
+
+    abortRef.current = () => { aborted = true; };
 
     try {
-      abortController = new AbortController();
-      for await (const token of streamChat(
-        query, modelId, mode, sessionId, memoryEnabled,
-        (sources) => updateLastMessage({ sources }),
-      )) {
-        full += token;
-        updateLastMessage({ content: full });
-      }
-      updateLastMessage({ isStreaming: false });
-    } catch (e: unknown) {
-      const errMsg = e instanceof Error ? e.message : String(e);
-      const isAbort = errMsg.toLowerCase().includes("abort") || errMsg.toLowerCase().includes("cancel");
-      updateLastMessage({
-        content: full || (isAbort ? "_(Response cancelled)_" : `**Error:** ${errMsg}\n\n**Common fixes:**\n- Ensure Ollama is running: \`ollama serve\`\n- Add cloud API keys in Settings`),
-        isStreaming: false,
-        error: !isAbort && !full,
-      });
-    } finally {
-      setStreaming(false);
-      const latency = performance.now() - t0;
-      const tokens = Math.round(full.length / 4);
-      addAnalyticsRecord({
-        timestamp: new Date().toISOString(),
-        query: query.slice(0, 120),
-        model_id: modelId,
-        mode,
-        latency_ms: Math.round(latency),
-        tokens,
-      });
-    }
-  }, [value, isStreaming, mode, modelId, sessionId, memoryEnabled, addMessage, updateLastMessage, setStreaming, addAnalyticsRecord]);
+      const gen = streamChat(
+        q,
+        currentProjectId,
+        currentChatId,
+        currentModelId,
+        currentMode,
+        memoryEnabled,
+        (srcs) => { sources = srcs; },
+      );
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
+      for await (const token of gen) {
+        if (aborted) break;
+        fullContent += token;
+        addTokens(token.length);
+        updateLastMessage({ content: fullContent, isStreaming: true });
+      }
+    } catch (err) {
+      fullContent = fullContent || "⚠ Something went wrong. Check your model / API key.";
+      updateLastMessage({ content: fullContent, error: true, isStreaming: false });
+    } finally {
+      updateLastMessage({ content: fullContent, isStreaming: false, sources });
+      setStreaming(false);
+      abortRef.current = null;
+
+      // Persist to backend
+      if (currentProjectId && currentChatId) {
+        const allMsgs = [...useAppStore.getState().messages];
+        const title = allMsgs.find((m) => m.role === "user")?.content.slice(0, 50) ?? "Chat";
+        updateChat(currentProjectId, currentChatId, allMsgs, title, currentMode).catch(() => {});
+      }
+    }
+  }, [text, isStreaming, currentMode, currentModelId, currentProjectId, currentChatId, memoryEnabled, addMessage, updateLastMessage, setStreaming, addTokens]);
+
+  const handleKey = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      handleSubmit();
+      void submit();
     }
   };
 
-  const handleInput = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setValue(e.target.value);
-    const ta = e.target;
-    ta.style.height = "auto";
-    ta.style.height = Math.min(ta.scrollHeight, 120) + "px";
+  const handleStop = () => {
+    abortRef.current?.();
+    updateLastMessage({ isStreaming: false });
+    setStreaming(false);
   };
 
-  const modeColors: Record<ChatMode, string> = {
-    rag: "text-emerald-400",
-    wiki: "text-blue-400",
-    agent: "text-purple-400",
-    chat: "text-amber-400",
+  const placeholders: Record<string, string> = {
+    rag: "Ask about your documents…",
+    wiki: "Search the knowledge wiki…",
+    agent: "Give me a task to reason through…",
+    chat: "Chat with the model…",
   };
 
   return (
-    <div className="border-t border-border bg-card/40 backdrop-blur-sm p-3 flex-shrink-0">
-      <div className="flex items-end gap-2 bg-muted/40 rounded border border-border/60 px-3 py-2
-                      focus-within:border-primary/40 transition-colors duration-150">
-        {/* Prompt prefix */}
-        <span className={`text-sm font-bold flex-shrink-0 pb-0.5 ${modeColors[mode]}`}>
-          {mode === "rag" ? "⟫" : mode === "wiki" ? "📚" : mode === "agent" ? "⚡" : "~"}
-        </span>
-
-        {/* Textarea */}
-        <textarea
-          ref={textareaRef}
-          value={value}
-          onChange={handleInput}
-          onKeyDown={handleKeyDown}
-          rows={1}
-          placeholder={
-            mode === "rag" ? "Search your documents…"
-            : mode === "wiki" ? "Search the wiki…"
-            : mode === "agent" ? "Give the agent a task…"
-            : "Chat with the model…"
-          }
-          disabled={isStreaming}
-          className="terminal-input flex-1"
-          style={{ height: "auto", minHeight: "1.5rem" }}
-        />
-
-        {/* Send / Stop button */}
-        {isStreaming ? (
+    <div style={{ padding: "10px 16px 14px", background: "hsl(var(--bg))" }}>
+      {/* Mode selector */}
+      <div style={{ display: "flex", gap: 4, marginBottom: 8 }}>
+        {MODES.map((m) => (
           <button
-            onClick={handleStop}
-            className="flex-shrink-0 flex items-center justify-center w-7 h-7 rounded bg-destructive/20
-                       text-destructive hover:bg-destructive/30 transition-colors"
-            title="Stop generation"
+            key={m.id}
+            className={`mode-pill ${currentMode === m.id ? "active" : ""}`}
+            onClick={() => setCurrentMode(m.id)}
+            title={m.tip}
           >
-            <Square className="w-3 h-3" fill="currentColor" />
+            {m.label}
           </button>
-        ) : (
-          <button
-            onClick={handleSubmit}
-            disabled={!value.trim()}
-            className="flex-shrink-0 flex items-center justify-center w-7 h-7 rounded
-                       bg-primary/15 text-primary hover:bg-primary/25 disabled:opacity-30
-                       transition-colors border border-primary/20"
-            title="Send (Enter)"
-          >
-            <Send className="w-3 h-3" />
-          </button>
-        )}
+        ))}
       </div>
 
-      {/* Hints */}
-      <div className="flex items-center gap-3 mt-1.5 px-1">
-        <span className="text-[9px] text-muted-foreground/50">
-          ↵ send · ⇧↵ newline · esc stop
-        </span>
-        <span className="flex-1" />
-        <span className="text-[9px] text-muted-foreground/40 font-mono">{modelId}</span>
+      {/* Input box */}
+      <div className="chat-input-wrap" style={{ display: "flex", alignItems: "flex-end" }}>
+        <textarea
+          ref={textRef}
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            e.target.style.height = "auto";
+            e.target.style.height = Math.min(e.target.scrollHeight, 180) + "px";
+          }}
+          onKeyDown={handleKey}
+          placeholder={placeholders[currentMode] ?? "Type a message…"}
+          rows={1}
+          disabled={isStreaming && !abortRef.current}
+          style={{ flex: 1, maxHeight: 180 }}
+        />
+        <div style={{ padding: "8px 10px 8px 0", flexShrink: 0 }}>
+          {isStreaming ? (
+            <button
+              className="btn-icon"
+              onClick={handleStop}
+              title="Stop"
+              style={{ background: "hsl(var(--bg-elevated))", border: "1px solid hsl(var(--border))", borderRadius: 8, padding: "5px 7px", color: "#ef4444" }}
+            >
+              <Square size={14} />
+            </button>
+          ) : (
+            <button
+              className="btn-primary"
+              onClick={() => void submit()}
+              disabled={!text.trim() || !currentProjectId}
+              style={{ padding: "6px 10px", borderRadius: 9, display: "flex", alignItems: "center", gap: 4 }}
+              title="Send (Enter)"
+            >
+              <Send size={13} />
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div style={{ marginTop: 5, fontSize: ".66rem", color: "hsl(var(--text-faint))", display: "flex", justifyContent: "space-between" }}>
+        <span>Enter to send · Shift+Enter for newline</span>
+        {currentProjectId && !currentChatId && (
+          <span style={{ color: "#f59e0b" }}>⚠ No chat selected — start a new chat</span>
+        )}
       </div>
     </div>
   );

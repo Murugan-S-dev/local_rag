@@ -4,10 +4,7 @@ const BASE = "/rag-api";
 
 async function get<T>(path: string): Promise<T> {
   const r = await fetch(`${BASE}${path}`);
-  if (!r.ok) {
-    const err = await r.text();
-    throw new Error(err || r.statusText);
-  }
+  if (!r.ok) throw new Error((await r.text()) || r.statusText);
   return r.json() as Promise<T>;
 }
 
@@ -17,10 +14,17 @@ async function post<T>(path: string, body: unknown): Promise<T> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (!r.ok) {
-    const err = await r.text();
-    throw new Error(err || r.statusText);
-  }
+  if (!r.ok) throw new Error((await r.text()) || r.statusText);
+  return r.json() as Promise<T>;
+}
+
+async function patch<T>(path: string, body: unknown): Promise<T> {
+  const r = await fetch(`${BASE}${path}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error((await r.text()) || r.statusText);
   return r.json() as Promise<T>;
 }
 
@@ -30,19 +34,56 @@ async function del<T>(path: string): Promise<T> {
   return r.json() as Promise<T>;
 }
 
-// Health
+// ── Health / Models ────────────────────────────────────────────────────────────
 export const fetchHealth = () => get<import("./types").SystemStatus>("/health");
-
-// Models
 export const fetchModels = () =>
   get<{ models: import("./types").Model[]; ollama_running: boolean }>("/models");
 
-// Chat streaming — returns an async generator of tokens
+// ── Projects ───────────────────────────────────────────────────────────────────
+export const fetchProjects = () =>
+  get<{ projects: import("./types").Project[] }>("/projects");
+
+export const createProject = (name: string, color = "green") =>
+  post<import("./types").Project>("/projects", { name, color });
+
+export const deleteProject = (projectId: string) =>
+  del<{ ok: boolean }>(`/projects/${projectId}`);
+
+// ── Chats ──────────────────────────────────────────────────────────────────────
+export const fetchChats = (projectId: string) =>
+  get<{ chats: import("./types").Chat[] }>(`/projects/${projectId}/chats`);
+
+export const createChat = (projectId: string, title = "New Chat", mode = "rag") =>
+  post<import("./types").Chat>(`/projects/${projectId}/chats`, { title, mode });
+
+export const fetchChat = (projectId: string, chatId: string) =>
+  get<{ messages: import("./types").ChatMessage[]; title: string; mode: string }>(
+    `/projects/${projectId}/chats/${chatId}`,
+  );
+
+export const updateChat = (
+  projectId: string,
+  chatId: string,
+  messages: import("./types").ChatMessage[],
+  title?: string,
+  mode?: string,
+) =>
+  patch<{ ok: boolean }>(`/projects/${projectId}/chats/${chatId}`, {
+    messages,
+    title,
+    mode,
+  });
+
+export const deleteChat = (projectId: string, chatId: string) =>
+  del<{ ok: boolean }>(`/projects/${projectId}/chats/${chatId}`);
+
+// ── Streaming Chat ─────────────────────────────────────────────────────────────
 export async function* streamChat(
   query: string,
+  projectId: string,
+  chatId: string | null,
   modelId: string,
   mode: ChatMode,
-  sessionId: string | null,
   memoryEnabled: boolean,
   onSources: (sources: import("./types").Source[]) => void,
 ): AsyncGenerator<string> {
@@ -51,15 +92,14 @@ export async function* streamChat(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       query,
+      project_id: projectId,
+      chat_id: chatId,
       model_id: modelId,
       mode,
-      session_id: sessionId,
       memory_enabled: memoryEnabled,
     }),
   });
-  if (!res.ok || !res.body) {
-    throw new Error(`Chat request failed: ${res.statusText}`);
-  }
+  if (!res.ok || !res.body) throw new Error(`Chat failed: ${res.statusText}`);
 
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
@@ -69,7 +109,6 @@ export async function* streamChat(
     const { value, done } = await reader.read();
     if (done) break;
     buffer += decoder.decode(value, { stream: true });
-
     const lines = buffer.split("\n");
     buffer = lines.pop() ?? "";
 
@@ -83,96 +122,85 @@ export async function* streamChat(
         if (parsed.token) yield parsed.token as string;
         if (parsed.sources) onSources(parsed.sources);
         if (parsed.done) return;
-      } catch {
-        // ignore malformed chunks
-      }
+      } catch { /* skip */ }
     }
   }
 }
 
-// Documents
-export const fetchDocuments = () =>
-  get<{ documents: import("./types").Document[]; stats: { total_chunks: number } }>("/documents");
+// ── Documents ──────────────────────────────────────────────────────────────────
+export const fetchDocuments = (projectId: string) =>
+  get<{ documents: import("./types").Document[]; stats: { total_chunks: number } }>(
+    `/projects/${projectId}/documents`,
+  );
 
 export async function uploadDocument(
+  projectId: string,
   file: File,
   compileWiki: boolean,
   wikiModelId: string,
   chunkSize: number,
   chunkOverlap: number,
-): Promise<{ filename: string; num_chunks: number; wiki_pages_compiled: number }> {
+): Promise<{ filename: string; num_chunks: number; wiki_compiling: boolean }> {
   const fd = new FormData();
   fd.append("file", file);
   fd.append("compile_wiki", String(compileWiki));
   fd.append("wiki_model_id", wikiModelId);
   fd.append("chunk_size", String(chunkSize));
   fd.append("chunk_overlap", String(chunkOverlap));
-  const r = await fetch(`${BASE}/documents/upload`, { method: "POST", body: fd });
-  if (!r.ok) {
-    const e = await r.json().catch(() => ({ detail: r.statusText }));
-    throw new Error(e.detail || r.statusText);
-  }
+  const r = await fetch(`${BASE}/projects/${projectId}/documents/upload`, {
+    method: "POST",
+    body: fd,
+  });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({ detail: r.statusText }))).detail);
   return r.json();
 }
 
-export const deleteDocument = (filename: string) =>
-  del<{ deleted_chunks: number }>(`/documents/${encodeURIComponent(filename)}`);
-
-// Wiki
-export const fetchWikiPages = () =>
-  get<{ pages: import("./types").WikiPage[]; stats: { page_count: number; vector_count: number } }>("/wiki/pages");
-
-export const searchWiki = (q: string, n = 6) =>
-  get<{ results: Array<{ text: string; score: number; metadata: Record<string, unknown> }> }>(
-    `/wiki/search?q=${encodeURIComponent(q)}&n=${n}`,
+export const deleteDocument = (projectId: string, filename: string) =>
+  del<{ deleted_chunks: number }>(
+    `/projects/${projectId}/documents/${encodeURIComponent(filename)}`,
   );
 
-export const fetchWikiPage = (slug: string) =>
-  get<{ slug: string; content: string }>(`/wiki/${slug}`);
+// ── Wiki ───────────────────────────────────────────────────────────────────────
+export const fetchWikiPages = (projectId: string) =>
+  get<{ pages: import("./types").WikiPage[]; stats: { page_count: number; vector_count: number } }>(
+    `/projects/${projectId}/wiki`,
+  );
 
-// Sessions
-export const fetchSessions = () =>
-  get<{ sessions: import("./types").Session[] }>("/sessions");
+export const searchWikiApi = (projectId: string, q: string, n = 6) =>
+  get<{ results: Array<{ text: string; score: number; metadata: Record<string, unknown> }> }>(
+    `/projects/${projectId}/wiki/search?q=${encodeURIComponent(q)}&n=${n}`,
+  );
 
-export const saveSession = (
-  sessionId: string,
-  messages: import("./types").ChatMessage[],
-  metadata: Record<string, unknown> = {},
-) => post<{ ok: boolean }>("/sessions", { session_id: sessionId, messages, metadata });
+export const fetchWikiPage = (projectId: string, slug: string) =>
+  get<{ slug: string; content: string }>(`/projects/${projectId}/wiki/${slug}`);
 
-export const loadSession = (sessionId: string) =>
-  get<{ messages: import("./types").ChatMessage[] }>(`/sessions/${sessionId}`);
+export const importWiki = (sourceProjectId: string, targetProjectId: string, pageSlugs?: string[]) =>
+  post<{ imported: number }>("/wiki/import", {
+    source_project_id: sourceProjectId,
+    target_project_id: targetProjectId,
+    page_slugs: pageSlugs ?? null,
+  });
 
-export const deleteSessionApi = (sessionId: string) =>
-  del<{ ok: boolean }>(`/sessions/${sessionId}`);
-
-// Settings
+// ── Settings ───────────────────────────────────────────────────────────────────
 export const fetchSettings = () =>
-  get<{
-    api_keys: Record<string, { env_var: string; set: boolean }>;
-    ollama_url: string;
-    tavily_set: boolean;
-  }>("/settings");
-
+  get<{ api_keys: Record<string, { env_var: string; set: boolean }>; ollama_url: string; tavily_set: boolean }>(
+    "/settings",
+  );
 export const updateSetting = (key: string, value: string) =>
   post<{ ok: boolean }>("/settings", { key, value });
-
 export const fetchOllamaStatus = () =>
   get<{ running: boolean; available_models: Array<{ name: string; size: number }> }>("/ollama/status");
 
-// Analytics (local session storage only — no server)
-const ANALYTICS_KEY = "rag_analytics";
-
+// ── Analytics (local) ─────────────────────────────────────────────────────────
+const AK = "rag_analytics_v2";
 export function saveAnalyticsRecord(rec: AnalyticsRecord) {
-  const existing: AnalyticsRecord[] = JSON.parse(localStorage.getItem(ANALYTICS_KEY) ?? "[]");
-  existing.push(rec);
-  localStorage.setItem(ANALYTICS_KEY, JSON.stringify(existing.slice(-500)));
+  const ex: AnalyticsRecord[] = JSON.parse(localStorage.getItem(AK) ?? "[]");
+  ex.push(rec);
+  localStorage.setItem(AK, JSON.stringify(ex.slice(-500)));
 }
-
 export function getAnalyticsRecords(): AnalyticsRecord[] {
-  return JSON.parse(localStorage.getItem(ANALYTICS_KEY) ?? "[]");
+  return JSON.parse(localStorage.getItem(AK) ?? "[]");
 }
-
 export function clearAnalytics() {
-  localStorage.removeItem(ANALYTICS_KEY);
+  localStorage.removeItem(AK);
 }

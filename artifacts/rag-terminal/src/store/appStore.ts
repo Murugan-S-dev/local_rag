@@ -1,135 +1,144 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { ChatMessage, ChatMode, Model, SystemStatus, Session } from "../lib/types";
-import { saveSession as apiSaveSession } from "../lib/api";
+import type {
+  Project, Chat, ChatMessage, Model, SystemStatus,
+  ChatMode, MainTheme, AccentTheme,
+} from "../lib/types";
 
-interface AppState {
-  // Chat
+interface AppStore {
+  // Status
+  status: SystemStatus | null;
+  setStatus: (s: SystemStatus) => void;
+  // Models
+  models: Model[];
+  setModels: (m: Model[]) => void;
+  currentModelId: string;
+  setCurrentModelId: (id: string) => void;
+  ollamaRunning: boolean;
+  setOllamaRunning: (v: boolean) => void;
+  // Mode
+  currentMode: ChatMode;
+  setCurrentMode: (m: ChatMode) => void;
+  // Projects
+  projects: Project[];
+  setProjects: (p: Project[]) => void;
+  currentProjectId: string | null;
+  setCurrentProjectId: (id: string | null) => void;
+  // Chats
+  chats: Chat[];
+  setChats: (c: Chat[]) => void;
+  currentChatId: string | null;
+  setCurrentChatId: (id: string | null) => void;
+  // Messages
   messages: ChatMessage[];
   isStreaming: boolean;
-  sessionId: string;
-
-  // Mode & Model
-  mode: ChatMode;
-  modelId: string;
-  memoryEnabled: boolean;
-  showSources: boolean;
-
-  // Navigation
-  page: "chat" | "documents" | "wiki" | "settings" | "analytics";
-
-  // System status
-  status: SystemStatus | null;
-  models: Model[];
-  ollamaRunning: boolean;
-
-  // Sessions
-  sessions: Session[];
-
-  // Sidebar
-  sidebarOpen: boolean;
-
-  // Analytics
-  analyticsRecords: Array<{
-    timestamp: string;
-    query: string;
-    model_id: string;
-    mode: string;
-    latency_ms: number;
-    tokens: number;
-    feedback?: string;
-  }>;
-
-  // Actions
   setMessages: (m: ChatMessage[]) => void;
   addMessage: (m: ChatMessage) => void;
-  updateLastMessage: (patch: Partial<ChatMessage>) => void;
+  updateLastMessage: (partial: Partial<ChatMessage>) => void;
+  clearMessages: () => void;
   setStreaming: (v: boolean) => void;
-  setMode: (m: ChatMode) => void;
-  setModelId: (id: string) => void;
-  setMemoryEnabled: (v: boolean) => void;
-  setShowSources: (v: boolean) => void;
-  setPage: (p: AppState["page"]) => void;
-  setStatus: (s: SystemStatus) => void;
-  setModels: (m: Model[]) => void;
-  setOllamaRunning: (v: boolean) => void;
-  setSessions: (s: Session[]) => void;
+  // Usage
+  sessionTokens: number;
+  addTokens: (n: number) => void;
+  resetTokens: () => void;
+  // View
+  currentView: "chat" | "knowledge" | "settings";
+  setCurrentView: (v: "chat" | "knowledge" | "settings") => void;
+  sidebarOpen: boolean;
   setSidebarOpen: (v: boolean) => void;
-  newSession: () => void;
-  addAnalyticsRecord: (r: AppState["analyticsRecords"][0]) => void;
-  clearChat: () => void;
-  triggerSave: () => Promise<void>;
+  // Theme
+  mainTheme: MainTheme;
+  setMainTheme: (t: MainTheme) => void;
+  accentTheme: AccentTheme;
+  setAccentTheme: (t: AccentTheme) => void;
+  // Toggles
+  memoryEnabled: boolean;
+  setMemoryEnabled: (v: boolean) => void;
+  autoCompileWiki: boolean;
+  setAutoCompileWiki: (v: boolean) => void;
+  showSources: boolean;
+  setShowSources: (v: boolean) => void;
 }
 
-function genSessionId() {
-  return `session_${new Date().toISOString().slice(0, 19).replace(/[-:T]/g, "")}`;
-}
-
-export const useAppStore = create<AppState>()(
+export const useAppStore = create<AppStore>()(
   persist(
-    (set, get) => ({
+    (set) => ({
+      status: null,
+      setStatus: (status) => set({ status }),
+
+      models: [],
+      setModels: (models) => set({ models }),
+      currentModelId: "phi4",
+      setCurrentModelId: (currentModelId) => set({ currentModelId }),
+      ollamaRunning: false,
+      setOllamaRunning: (ollamaRunning) => set({ ollamaRunning }),
+
+      currentMode: "rag",
+      setCurrentMode: (currentMode) => set({ currentMode }),
+
+      projects: [],
+      setProjects: (projects) => set({ projects }),
+      currentProjectId: null,
+      setCurrentProjectId: (currentProjectId) => set({ currentProjectId }),
+
+      chats: [],
+      setChats: (chats) => set({ chats }),
+      currentChatId: null,
+      setCurrentChatId: (currentChatId) => set({ currentChatId }),
+
       messages: [],
       isStreaming: false,
-      sessionId: genSessionId(),
-      mode: "rag",
-      modelId: "phi4",
-      memoryEnabled: true,
-      showSources: true,
-      page: "chat",
-      status: null,
-      models: [],
-      ollamaRunning: false,
-      sessions: [],
-      sidebarOpen: true,
-      analyticsRecords: [],
-
-      setMessages: (m) => set({ messages: m }),
-      addMessage: (m) => set((s) => ({ messages: [...s.messages, m] })),
-      updateLastMessage: (patch) =>
+      setMessages: (messages) => set({ messages }),
+      addMessage: (msg) => set((s) => ({ messages: [...s.messages, msg] })),
+      updateLastMessage: (partial) =>
         set((s) => {
-          if (!s.messages.length) return {};
+          if (!s.messages.length) return s;
           const msgs = [...s.messages];
-          msgs[msgs.length - 1] = { ...msgs[msgs.length - 1], ...patch };
+          msgs[msgs.length - 1] = { ...msgs[msgs.length - 1], ...partial };
           return { messages: msgs };
         }),
-      setStreaming: (v) => set({ isStreaming: v }),
-      setMode: (m) => set({ mode: m }),
-      setModelId: (id) => set({ modelId: id }),
-      setMemoryEnabled: (v) => set({ memoryEnabled: v }),
-      setShowSources: (v) => set({ showSources: v }),
-      setPage: (p) => set({ page: p }),
-      setStatus: (s) => set({ status: s }),
-      setModels: (m) => set({ models: m }),
-      setOllamaRunning: (v) => set({ ollamaRunning: v }),
-      setSessions: (s) => set({ sessions: s }),
-      setSidebarOpen: (v) => set({ sidebarOpen: v }),
-      addAnalyticsRecord: (r) =>
-        set((s) => ({ analyticsRecords: [...s.analyticsRecords.slice(-499), r] })),
-      clearChat: () => set({ messages: [] }),
-      newSession: () => {
-        const old = get();
-        // Save old session first
-        if (old.messages.length) {
-          apiSaveSession(old.sessionId, old.messages, { model: old.modelId }).catch(() => {});
-        }
-        set({ messages: [], sessionId: genSessionId() });
+      clearMessages: () => set({ messages: [] }),
+      setStreaming: (isStreaming) => set({ isStreaming }),
+
+      sessionTokens: 0,
+      addTokens: (n) => set((s) => ({ sessionTokens: s.sessionTokens + n })),
+      resetTokens: () => set({ sessionTokens: 0 }),
+
+      currentView: "chat",
+      setCurrentView: (currentView) => set({ currentView }),
+      sidebarOpen: true,
+      setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
+
+      mainTheme: "dark",
+      setMainTheme: (mainTheme) => {
+        document.documentElement.setAttribute("data-theme", mainTheme);
+        set({ mainTheme });
       },
-      triggerSave: async () => {
-        const { sessionId, messages, modelId } = get();
-        if (messages.length) {
-          await apiSaveSession(sessionId, messages, { model: modelId });
-        }
+      accentTheme: "green",
+      setAccentTheme: (accentTheme) => {
+        document.documentElement.setAttribute("data-accent", accentTheme);
+        set({ accentTheme });
       },
+
+      memoryEnabled: true,
+      setMemoryEnabled: (memoryEnabled) => set({ memoryEnabled }),
+      autoCompileWiki: true,
+      setAutoCompileWiki: (autoCompileWiki) => set({ autoCompileWiki }),
+      showSources: true,
+      setShowSources: (showSources) => set({ showSources }),
     }),
     {
-      name: "rag-terminal-state",
+      name: "rag-terminal-v2",
       partialize: (s) => ({
-        mode: s.mode,
-        modelId: s.modelId,
+        currentModelId: s.currentModelId,
+        currentMode: s.currentMode,
+        mainTheme: s.mainTheme,
+        accentTheme: s.accentTheme,
         memoryEnabled: s.memoryEnabled,
+        autoCompileWiki: s.autoCompileWiki,
         showSources: s.showSources,
         sidebarOpen: s.sidebarOpen,
-        analyticsRecords: s.analyticsRecords,
+        currentProjectId: s.currentProjectId,
       }),
     },
   ),

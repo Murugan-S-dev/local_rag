@@ -1,5 +1,8 @@
 export type ChatMode = "rag" | "wiki" | "agent" | "chat";
 
+export type MainTheme = "dark" | "light";
+export type AccentTheme = "green" | "blue" | "purple" | "amber" | "rose";
+
 export interface Model {
   id: string;
   label: string;
@@ -28,13 +31,33 @@ export interface Source {
   page?: string | number;
 }
 
+export interface Project {
+  id: string;
+  name: string;
+  created_at: string;
+  color?: string;
+  doc_chunks?: number;
+  wiki_page_count?: number;
+  chat_count?: number;
+}
+
+export interface Chat {
+  id: string;
+  project_id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  message_count: number;
+  preview: string;
+  mode?: ChatMode;
+}
+
 export interface Document {
   filename: string;
   doc_hash: string;
   ingested_at: string;
   file_size_bytes: number;
   chunk_count: number;
-  extension?: string;
 }
 
 export interface WikiPage {
@@ -45,28 +68,19 @@ export interface WikiPage {
   modified: string;
 }
 
-export interface Session {
-  session_id: string;
-  updated_at: string;
-  message_count: number;
-  preview: string;
-}
-
 export interface SystemStatus {
   status: "ok" | "error";
   ollama: { running: boolean; model_count: number };
-  docs: { total_chunks: number };
-  wiki: { page_count: number };
+  projects: number;
 }
 
 export interface AnalyticsRecord {
   timestamp: string;
   query: string;
   model_id: string;
-  provider: string;
   mode: string;
-  response_tokens: number;
-  cost_usd: number;
   latency_ms: number;
+  tokens: number;
+  project_id?: string;
   feedback?: string;
 }

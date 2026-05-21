@@ -293,6 +293,7 @@ def ingest_file(
     chunk_size: int = CHUNK_SIZE,
     chunk_overlap: int = CHUNK_OVERLAP,
     progress_callback=None,
+    collection_name: str = CHROMA_COLLECTION_NAME,
 ) -> dict:
     """Full pipeline: save → load → chunk → store in ChromaDB."""
     file_bytes = uploaded_file.getvalue()
@@ -336,7 +337,7 @@ def ingest_file(
             })
 
     _prog(progress_callback, 0.60, f"Storing {len(chunks)} chunks in vector DB…")
-    collection = get_or_create_collection()
+    collection = get_or_create_collection(collection_name)
     if collection is None:
         raise RuntimeError("ChromaDB collection unavailable")
 
@@ -422,8 +423,8 @@ def hybrid_retrieve(
 # Document management
 # ---------------------------------------------------------------------------
 
-def list_documents() -> list[dict]:
-    collection = get_or_create_collection()
+def list_documents(collection_name: str = CHROMA_COLLECTION_NAME) -> list[dict]:
+    collection = get_or_create_collection(collection_name)
     if collection is None:
         return []
     try:
@@ -446,8 +447,8 @@ def list_documents() -> list[dict]:
         return []
 
 
-def delete_document(filename: str) -> int:
-    collection = get_or_create_collection()
+def delete_document(filename: str, collection_name: str = CHROMA_COLLECTION_NAME) -> int:
+    collection = get_or_create_collection(collection_name)
     if collection is None:
         return 0
     try:
@@ -464,8 +465,8 @@ def delete_document(filename: str) -> int:
         return 0
 
 
-def collection_stats() -> dict:
-    collection = get_or_create_collection()
+def collection_stats(collection_name: str = CHROMA_COLLECTION_NAME) -> dict:
+    collection = get_or_create_collection(collection_name)
     if collection is None:
         return {"total_chunks": 0, "status": "unavailable"}
     return {"total_chunks": collection.count(), "status": "ok"}
