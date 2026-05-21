@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "RAG Terminal"
+version = "1.0.0"
+id = "artifacts/rag-terminal"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 21823
+
+[services.development]
+run = "pnpm --filter @workspace/rag-terminal run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/rag-terminal", "run", "build" ]
+publicDir = "artifacts/rag-terminal/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21823"
+BASE_PATH = "/"
