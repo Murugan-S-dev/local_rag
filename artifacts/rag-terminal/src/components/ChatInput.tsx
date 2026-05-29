@@ -1,6 +1,6 @@
 import { useRef, useState, useCallback } from "react";
 import { useAppStore } from "../store/appStore";
-import { streamChat, updateChat } from "../lib/api";
+import { streamChat, updateChat, createChat, fetchChats } from "../lib/api";
 import type { ChatMessage } from "../lib/types";
 import { Send, Square } from "lucide-react";
 
@@ -15,14 +15,15 @@ export function ChatInput() {
     currentMode, setCurrentMode,
     currentModelId,
     currentProjectId,
-    currentChatId,
+    currentChatId, setCurrentChatId,
+    setChats,
     memoryEnabled,
-    messages,
     addMessage,
     updateLastMessage,
     setStreaming,
     isStreaming,
     addTokens,
+    setCurrentView,
   } = useAppStore();
 
   const [text, setText] = useState("");
@@ -39,6 +40,22 @@ export function ChatInput() {
 
     setText("");
     setStreaming(true);
+
+    // Auto-create a chat if none is selected
+    let chatId = currentChatId;
+    if (!chatId) {
+      try {
+        const newChat = await createChat(currentProjectId, q.slice(0, 50));
+        chatId = newChat.id;
+        setCurrentChatId(chatId);
+        const { chats: cs } = await fetchChats(currentProjectId).catch(() => ({ chats: [] }));
+        setChats(cs);
+        setCurrentView("chat");
+      } catch {
+        setStreaming(false);
+        return;
+      }
+    }
 
     const userMsg: ChatMessage = {
       id: `u_${Date.now()}`,
@@ -66,11 +83,13 @@ export function ChatInput() {
 
     abortRef.current = () => { aborted = true; };
 
+    const finalChatId = chatId;
+
     try {
       const gen = streamChat(
         q,
         currentProjectId,
-        currentChatId,
+        finalChatId,
         currentModelId,
         currentMode,
         memoryEnabled,
@@ -84,20 +103,22 @@ export function ChatInput() {
         updateLastMessage({ content: fullContent, isStreaming: true });
       }
     } catch (err) {
-      fullContent = fullContent || "⚠ Something went wrong. Check your model / API key.";
+      const errMsg = err instanceof Error ? err.message : "Something went wrong";
+      fullContent = fullContent || `⚠ ${errMsg}`;
       updateLastMessage({ content: fullContent, error: true, isStreaming: false });
     } finally {
       updateLastMessage({ content: fullContent, isStreaming: false, sources });
       setStreaming(false);
       abortRef.current = null;
 
-      if (currentProjectId && currentChatId) {
+      if (currentProjectId && finalChatId) {
         const allMsgs = [...useAppStore.getState().messages];
         const title = allMsgs.find((m) => m.role === "user")?.content.slice(0, 50) ?? "Chat";
-        updateChat(currentProjectId, currentChatId, allMsgs, title, currentMode).catch(() => {});
+        updateChat(currentProjectId, finalChatId, allMsgs, title, currentMode).catch(() => {});
       }
     }
-  }, [text, isStreaming, currentMode, currentModelId, currentProjectId, currentChatId, memoryEnabled, addMessage, updateLastMessage, setStreaming, addTokens]);
+  }, [text, isStreaming, currentMode, currentModelId, currentProjectId, currentChatId, memoryEnabled,
+      addMessage, updateLastMessage, setStreaming, addTokens, setCurrentChatId, setChats, setCurrentView]);
 
   const handleKey = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -175,7 +196,7 @@ export function ChatInput() {
       <div style={{ marginTop: 5, fontSize: ".66rem", color: "hsl(var(--text-faint))", display: "flex", justifyContent: "space-between" }}>
         <span>Enter to send · Shift+Enter for newline</span>
         {currentProjectId && !currentChatId && (
-          <span style={{ color: "#f59e0b" }}>⚠ No chat selected — start a new chat</span>
+          <span style={{ color: "hsl(var(--text-faint))" }}>A new chat will be created on send</span>
         )}
       </div>
     </div>

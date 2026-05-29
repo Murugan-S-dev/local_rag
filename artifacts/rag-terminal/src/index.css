@@ -157,13 +157,45 @@
   --user-bubble-border: 330 42% 28%;
 }
 
-/* Light-mode accent overrides — lighter user bubbles */
-[data-theme="light"] [data-accent],
-[data-theme="sepia"] [data-accent],
-[data-theme="light"],
+/* Light/sepia themes — override dark accent bubbles with light pastels */
+[data-theme="light"] {
+  --user-bubble: 215 65% 92%;
+  --user-bubble-border: 215 45% 83%;
+}
 [data-theme="sepia"] {
-  --user-bubble: var(--primary) / .1;
-  --user-bubble-border: var(--primary) / .22;
+  --user-bubble: 35 50% 84%;
+  --user-bubble-border: 35 32% 73%;
+}
+/* Per-accent compound overrides for light themes */
+[data-theme="light"][data-accent="green"], [data-theme="sepia"][data-accent="green"] {
+  --user-bubble: 152 45% 88%; --user-bubble-border: 152 32% 78%;
+}
+[data-theme="light"][data-accent="blue"], [data-theme="sepia"][data-accent="blue"] {
+  --user-bubble: 215 55% 90%; --user-bubble-border: 215 38% 81%;
+}
+[data-theme="light"][data-accent="purple"], [data-theme="sepia"][data-accent="purple"] {
+  --user-bubble: 270 45% 90%; --user-bubble-border: 270 33% 80%;
+}
+[data-theme="light"][data-accent="amber"], [data-theme="sepia"][data-accent="amber"] {
+  --user-bubble: 38 65% 88%; --user-bubble-border: 38 48% 78%;
+}
+[data-theme="light"][data-accent="rose"], [data-theme="sepia"][data-accent="rose"] {
+  --user-bubble: 350 50% 90%; --user-bubble-border: 350 36% 80%;
+}
+[data-theme="light"][data-accent="cyan"], [data-theme="sepia"][data-accent="cyan"] {
+  --user-bubble: 189 55% 88%; --user-bubble-border: 189 38% 78%;
+}
+[data-theme="light"][data-accent="teal"], [data-theme="sepia"][data-accent="teal"] {
+  --user-bubble: 171 45% 86%; --user-bubble-border: 171 32% 76%;
+}
+[data-theme="light"][data-accent="indigo"], [data-theme="sepia"][data-accent="indigo"] {
+  --user-bubble: 239 50% 91%; --user-bubble-border: 239 36% 81%;
+}
+[data-theme="light"][data-accent="orange"], [data-theme="sepia"][data-accent="orange"] {
+  --user-bubble: 25 65% 89%; --user-bubble-border: 25 48% 78%;
+}
+[data-theme="light"][data-accent="pink"], [data-theme="sepia"][data-accent="pink"] {
+  --user-bubble: 330 50% 90%; --user-bubble-border: 330 36% 80%;
 }
 
 /* ──────────────────────────────────────────────────────────────────────────────
@@ -534,3 +566,50 @@ select.input-base { cursor: pointer; }
 
 .skeleton { background: hsl(var(--bg-elevated)); border-radius: 6px; animation: shimmer 1.6s ease-in-out infinite; }
 @keyframes shimmer { 0%,100% { opacity: .6; } 50% { opacity: 1; } }
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+/* ──────────────────────────────────────────────────────────────────────────────
+   Wiki prose (blog-style reader)
+────────────────────────────────────────────────────────────────────────────── */
+.wiki-prose { font-size: 1rem; line-height: 1.75; color: hsl(var(--text)); }
+.wiki-prose h1 { font-size: 1.5rem; font-weight: 700; margin: 1.4em 0 .5em; color: hsl(var(--text)); }
+.wiki-prose h2 { font-size: 1.2rem; font-weight: 700; margin: 1.3em 0 .45em; color: hsl(var(--text)); border-bottom: 1px solid hsl(var(--border-subtle)); padding-bottom: .25em; }
+.wiki-prose h3 { font-size: 1.05rem; font-weight: 600; margin: 1.2em 0 .35em; color: hsl(var(--text)); }
+.wiki-prose p { margin: 0 0 1em; }
+.wiki-prose p:last-child { margin-bottom: 0; }
+.wiki-prose ul, .wiki-prose ol { padding-left: 1.6em; margin: .5em 0 1em; }
+.wiki-prose li { margin: .3em 0; }
+.wiki-prose blockquote {
+  border-left: 3px solid hsl(var(--primary));
+  padding: .4em .8em;
+  margin: .8em 0;
+  background: hsl(var(--bg-elevated));
+  border-radius: 0 8px 8px 0;
+  color: hsl(var(--text-muted));
+  font-style: italic;
+}
+.wiki-prose code {
+  font-family: "JetBrains Mono", "Fira Code", monospace;
+  font-size: .88em;
+  background: hsl(var(--bg-elevated));
+  border: 1px solid hsl(var(--border));
+  border-radius: 4px;
+  padding: 1px 6px;
+  color: hsl(var(--primary));
+}
+.wiki-prose pre {
+  background: hsl(var(--bg));
+  border: 1px solid hsl(var(--border));
+  border-radius: 10px;
+  padding: 14px 16px;
+  overflow-x: auto;
+  margin: .8em 0 1.2em;
+  font-size: .88rem;
+}
+.wiki-prose pre code { background: none; border: none; padding: 0; color: hsl(var(--text)); }
+.wiki-prose a { color: hsl(var(--primary)); text-decoration: underline; text-underline-offset: 3px; }
+.wiki-prose a:hover { opacity: .8; }
+.wiki-prose hr { border: none; border-top: 1px solid hsl(var(--border)); margin: 1.6em 0; }
+.wiki-prose table { width: 100%; border-collapse: collapse; font-size: .9rem; margin: 1em 0; }
+.wiki-prose th, .wiki-prose td { border: 1px solid hsl(var(--border)); padding: 6px 10px; text-align: left; }
+.wiki-prose th { background: hsl(var(--bg-elevated)); font-weight: 600; }

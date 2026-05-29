@@ -4,17 +4,18 @@ import { fetchSettings, updateSetting, fetchOllamaStatus, getAnalyticsRecords, c
 import { useAppStore } from "../store/appStore";
 import {
   CheckCircle, XCircle, Save, Loader2, RefreshCw, Eye, EyeOff,
-  Cpu, Key, Palette, BarChart2, Trash2,
+  Cpu, Key, Palette, BarChart2, Trash2, MessageSquare, X,
 } from "lucide-react";
 import type { MainTheme, AccentTheme, FontTheme } from "../lib/types";
 
-type SettingTab = "appearance" | "models" | "data" | "analytics";
+type SettingTab = "appearance" | "models" | "chat" | "data" | "analytics";
 
 export function SettingsPage() {
   const [tab, setTab] = useState<SettingTab>("appearance");
   const tabs: { id: SettingTab; label: string; icon: React.ReactNode }[] = [
     { id: "appearance", label: "Appearance", icon: <Palette size={13} /> },
     { id: "models",     label: "API Keys",   icon: <Key size={13} /> },
+    { id: "chat",       label: "Chat",       icon: <MessageSquare size={13} /> },
     { id: "data",       label: "Ollama",     icon: <Cpu size={13} /> },
     { id: "analytics",  label: "Analytics",  icon: <BarChart2 size={13} /> },
   ];
@@ -49,6 +50,7 @@ export function SettingsPage() {
       <div style={{ flex: 1, overflow: "auto", padding: 20 }}>
         {tab === "appearance" && <AppearanceTab />}
         {tab === "models"     && <ApiKeysTab />}
+        {tab === "chat"       && <ChatTab />}
         {tab === "data"       && <OllamaTab />}
         {tab === "analytics"  && <AnalyticsTab />}
       </div>
@@ -91,9 +93,6 @@ function AppearanceTab() {
     mainTheme, setMainTheme,
     accentTheme, setAccentTheme,
     fontTheme, setFontTheme,
-    memoryEnabled, setMemoryEnabled,
-    autoCompileWiki, setAutoCompileWiki,
-    showSources, setShowSources,
   } = useAppStore();
 
   return (
@@ -153,12 +152,27 @@ function AppearanceTab() {
           ))}
         </div>
       </Section>
+    </div>
+  );
+}
 
-      <Section title="Chat">
-        <ToggleRow label="Memory context" sub="Inject last 6 turns into prompts" value={memoryEnabled} onChange={setMemoryEnabled} />
-        <ToggleRow label="Show sources" sub="Display document citations after answers" value={showSources} onChange={setShowSources} />
-        <ToggleRow label="Auto-compile wiki" sub="Compile wiki pages after document uploads" value={autoCompileWiki} onChange={setAutoCompileWiki} />
-      </Section>
+/* ─── Chat options ────────────────────────────────────────────────────────── */
+
+function ChatTab() {
+  const {
+    memoryEnabled, setMemoryEnabled,
+    autoCompileWiki, setAutoCompileWiki,
+    showSources, setShowSources,
+  } = useAppStore();
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 520 }}>
+      <p style={{ fontSize: ".82rem", color: "hsl(var(--text-muted))", margin: "0 0 4px" }}>
+        Configure how the chat assistant behaves.
+      </p>
+      <ToggleRow label="Memory context" sub="Inject last 6 turns into prompts for continuity" value={memoryEnabled} onChange={setMemoryEnabled} />
+      <ToggleRow label="Show sources" sub="Display document citations below AI answers" value={showSources} onChange={setShowSources} />
+      <ToggleRow label="Auto-compile wiki" sub="Automatically compile wiki pages after document uploads" value={autoCompileWiki} onChange={setAutoCompileWiki} />
     </div>
   );
 }
@@ -168,8 +182,12 @@ function AppearanceTab() {
 function ApiKeysTab() {
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({ queryKey: ["settings"], queryFn: fetchSettings });
-  const mut = useMutation({
+  const saveMut = useMutation({
     mutationFn: ({ k, v }: { k: string; v: string }) => updateSetting(k, v),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["settings"] }),
+  });
+  const clearMut = useMutation({
+    mutationFn: ({ k }: { k: string }) => updateSetting(k, ""),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["settings"] }),
   });
 
@@ -206,8 +224,10 @@ function ApiKeysTab() {
             label={p.label}
             envKey={p.envKey}
             isSet={info?.set ?? false}
-            onSave={(val) => mut.mutate({ k: p.envKey, v: val })}
-            saving={mut.isPending}
+            onSave={(val) => saveMut.mutate({ k: p.envKey, v: val })}
+            onClear={() => clearMut.mutate({ k: p.envKey })}
+            saving={saveMut.isPending}
+            clearing={clearMut.isPending}
             url={p.url}
             note={p.note}
           />
@@ -217,9 +237,10 @@ function ApiKeysTab() {
   );
 }
 
-function KeyField({ label, envKey, isSet, onSave, saving, url, note }: {
+function KeyField({ label, envKey, isSet, onSave, onClear, saving, clearing, url, note }: {
   label: string; envKey: string; isSet: boolean;
-  onSave: (v: string) => void; saving: boolean; url: string; note?: string;
+  onSave: (v: string) => void; onClear: () => void;
+  saving: boolean; clearing: boolean; url: string; note?: string;
 }) {
   const [val, setVal] = useState("");
   const [show, setShow] = useState(false);
@@ -233,6 +254,11 @@ function KeyField({ label, envKey, isSet, onSave, saving, url, note }: {
     setTimeout(() => setSaved(false), 2000);
   };
 
+  const handleClear = () => {
+    if (!confirm(`Remove the ${label} API key?`)) return;
+    onClear();
+  };
+
   return (
     <div className="card" style={{ padding: "12px 14px" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
@@ -240,10 +266,27 @@ function KeyField({ label, envKey, isSet, onSave, saving, url, note }: {
           <span style={{ fontSize: ".85rem", fontWeight: 600 }}>{label}</span>
           {note && <span style={{ fontSize: ".72rem", color: "hsl(var(--text-faint))", marginLeft: 6 }}>({note})</span>}
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-          {isSet
-            ? <><CheckCircle size={13} style={{ color: "#22c55e" }} /><span style={{ fontSize: ".72rem", color: "#22c55e" }}>Set</span></>
-            : <><XCircle size={13} style={{ color: "hsl(var(--text-faint))" }} /><span style={{ fontSize: ".72rem", color: "hsl(var(--text-faint))" }}>Not set</span></>}
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          {isSet ? (
+            <>
+              <CheckCircle size={13} style={{ color: "#22c55e" }} />
+              <span style={{ fontSize: ".72rem", color: "#22c55e" }}>Set</span>
+              <button
+                className="btn-icon"
+                style={{ padding: "2px 6px", fontSize: ".68rem", color: "#ef4444", border: "1px solid hsl(var(--border))", borderRadius: 6, marginLeft: 2 }}
+                onClick={handleClear}
+                disabled={clearing}
+                title="Remove key"
+              >
+                {clearing ? <Loader2 size={10} /> : <><X size={10} /> Clear</>}
+              </button>
+            </>
+          ) : (
+            <>
+              <XCircle size={13} style={{ color: "hsl(var(--text-faint))" }} />
+              <span style={{ fontSize: ".72rem", color: "hsl(var(--text-faint))" }}>Not set</span>
+            </>
+          )}
         </div>
       </div>
       <div style={{ display: "flex", gap: 6 }}>

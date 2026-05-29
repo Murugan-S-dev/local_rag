@@ -667,6 +667,15 @@ async def update_setting(req: SettingsUpdate):
     os.environ[req.key] = req.value
     return {"ok": True}
 
+@app.delete("/rag-api/settings/{key_name}")
+async def delete_setting_key(key_name: str):
+    env_path = Path(__file__).parent / ".env"
+    if env_path.exists():
+        lines = [l for l in env_path.read_text().splitlines() if not l.startswith(f"{key_name}=")]
+        env_path.write_text("\n".join(lines) + "\n")
+    os.environ.pop(key_name, None)
+    return {"ok": True}
+
 @app.get("/rag-api/ollama/status")
 async def ollama_status():
     try:
