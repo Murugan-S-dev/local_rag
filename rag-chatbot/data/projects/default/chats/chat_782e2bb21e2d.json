@@ -1,0 +1,26 @@
+{
+  "id": "chat_782e2bb21e2d",
+  "project_id": "default",
+  "title": "Hi",
+  "mode": "chat",
+  "created_at": "2026-05-22T02:23:15.990490",
+  "updated_at": "2026-05-22T02:42:23.214117",
+  "messages": [
+    {
+      "id": "u_1779417475623",
+      "role": "user",
+      "content": "Hi",
+      "timestamp": "2026-05-22T02:37:55.623Z",
+      "mode": "chat"
+    },
+    {
+      "id": "a_1779417475623",
+      "role": "assistant",
+      "content": "",
+      "timestamp": "2026-05-22T02:37:55.623Z",
+      "mode": "chat",
+      "isStreaming": false,
+      "sources": []
+    }
+  ]
+}

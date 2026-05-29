@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 from fastapi import BackgroundTasks, FastAPI, File, HTTPException, UploadFile, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 
 app = FastAPI(title="RAG Terminal API v2", version="2.0.0")
@@ -136,6 +136,10 @@ class ProjectCreate(BaseModel):
     name: str
     color: str = "green"
 
+class ProjectUpdate(BaseModel):
+    name: str | None = None
+    color: str | None = None
+
 class ChatCreate(BaseModel):
     title: str = "New Chat"
     mode: str = "rag"
@@ -231,6 +235,18 @@ async def create_project(req: ProjectCreate):
     _save_project(data)
     return data
 
+@app.patch("/rag-api/projects/{project_id}")
+async def update_project(project_id: str, body: ProjectUpdate):
+    p = _load_project(project_id)
+    if not p:
+        raise HTTPException(404, "Project not found")
+    if body.name is not None:
+        p["name"] = body.name.strip()
+    if body.color is not None:
+        p["color"] = body.color
+    _save_project(p)
+    return p
+
 @app.delete("/rag-api/projects/{project_id}")
 async def delete_project(project_id: str):
     if project_id == DEFAULT_PROJECT_ID:
@@ -240,6 +256,76 @@ async def delete_project(project_id: str):
     if pd.exists():
         shutil.rmtree(pd)
     return {"ok": True}
+
+@app.get("/rag-api/projects/{project_id}/export")
+async def export_project(project_id: str):
+    import io
+    import zipfile
+    p = _load_project(project_id)
+    if not p:
+        raise HTTPException(404, "Project not found")
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("meta.json", json.dumps(p, indent=2))
+        zf.writestr("export.json", json.dumps({
+            "version": "2.0",
+            "exported_at": datetime.utcnow().isoformat(),
+            "project_id": project_id,
+            "project_name": p["name"],
+        }, indent=2))
+        cd = _chats_dir(project_id)
+        for f in cd.glob("*.json"):
+            zf.write(f, f"chats/{f.name}")
+        wd = _wiki_dir(project_id)
+        for f in wd.glob("*.md"):
+            zf.write(f, f"wiki/{f.name}")
+
+    buf.seek(0)
+    safe_name = re.sub(r"[^\w\-]", "_", p["name"])
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/zip",
+        headers={"Content-Disposition": f"attachment; filename={safe_name}.zip"},
+    )
+
+@app.post("/rag-api/projects/import")
+async def import_project(file: UploadFile = File(...)):
+    import io
+    import zipfile
+    content = await file.read()
+    buf = io.BytesIO(content)
+    try:
+        with zipfile.ZipFile(buf, "r") as zf:
+            names = zf.namelist()
+            if "meta.json" not in names:
+                raise HTTPException(400, "Invalid project export: missing meta.json")
+            meta = json.loads(zf.read("meta.json"))
+            new_id = f"import_{uuid.uuid4().hex[:8]}"
+            meta["id"] = new_id
+            meta["name"] = f"{meta.get('name', 'Imported')} (imported)"
+            meta["created_at"] = datetime.utcnow().isoformat()
+            _save_project(meta)
+            for name in names:
+                if name.startswith("chats/") and name.endswith(".json"):
+                    try:
+                        chat_data = json.loads(zf.read(name))
+                        chat_data["project_id"] = new_id
+                        path = _chats_dir(new_id) / Path(name).name
+                        path.write_text(json.dumps(chat_data))
+                    except Exception:
+                        pass
+            for name in names:
+                if name.startswith("wiki/") and name.endswith(".md"):
+                    try:
+                        page_bytes = zf.read(name)
+                        path = _wiki_dir(new_id) / Path(name).name
+                        path.write_bytes(page_bytes)
+                    except Exception:
+                        pass
+        return {"project": _load_project(new_id), "ok": True}
+    except zipfile.BadZipFile:
+        raise HTTPException(400, "Invalid zip file")
 
 # ── Chats ──────────────────────────────────────────────────────────────────────
 

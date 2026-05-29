@@ -79,6 +79,56 @@ def build_llm(model_cfg: ModelConfig, streaming: bool = True):
         from langchain_groq import ChatGroq
         return ChatGroq(model=model_cfg.id, api_key=key, temperature=0.1, streaming=streaming)
 
+    if p == "deepseek":
+        key = get_api_key("deepseek")
+        if not key:
+            raise RuntimeError("DeepSeek API key missing — add it in Settings.")
+        from langchain_openai import ChatOpenAI
+        return ChatOpenAI(model=model_cfg.id, api_key=key,
+                          base_url="https://api.deepseek.com",
+                          temperature=0.1, streaming=streaming)
+
+    if p == "moonshot":
+        key = get_api_key("moonshot")
+        if not key:
+            raise RuntimeError("Moonshot (Kimi) API key missing — add it in Settings.")
+        from langchain_openai import ChatOpenAI
+        return ChatOpenAI(model=model_cfg.id, api_key=key,
+                          base_url="https://api.moonshot.cn/v1",
+                          temperature=0.1, streaming=streaming)
+
+    if p == "qwen":
+        key = get_api_key("qwen")
+        if not key:
+            raise RuntimeError("DashScope (Qwen) API key missing — add it in Settings.")
+        from langchain_openai import ChatOpenAI
+        return ChatOpenAI(model=model_cfg.id, api_key=key,
+                          base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
+                          temperature=0.1, streaming=streaming)
+
+    if p == "openrouter":
+        key = get_api_key("openrouter")
+        if not key:
+            raise RuntimeError("OpenRouter API key missing — add it in Settings.")
+        model_id = model_cfg.id.replace("openrouter/", "")
+        from langchain_openai import ChatOpenAI
+        return ChatOpenAI(model=model_id, api_key=key,
+                          base_url="https://openrouter.ai/api/v1",
+                          temperature=0.1, streaming=streaming,
+                          default_headers={
+                              "HTTP-Referer": "https://rag-terminal.replit.app",
+                              "X-Title": "RAG Terminal",
+                          })
+
+    if p == "huggingface":
+        key = get_api_key("huggingface")
+        if not key:
+            raise RuntimeError("HuggingFace API key missing — add it in Settings.")
+        from langchain_openai import ChatOpenAI
+        return ChatOpenAI(model=model_cfg.id, api_key=key,
+                          base_url="https://api-inference.huggingface.co/v1",
+                          temperature=0.1, streaming=streaming)
+
     raise ValueError(f"Unknown provider: {p}")
 
 

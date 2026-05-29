@@ -97,16 +97,40 @@ LOCAL_MODELS: list[ModelConfig] = [
 ]
 
 CLOUD_MODELS: list[ModelConfig] = [
-    ModelConfig("gpt-4o",                  "GPT-4o",              "openai",    ["Cloud", "Best Quality"], 128000, True),
-    ModelConfig("gpt-4o-mini",             "GPT-4o Mini",         "openai",    ["Cloud", "Fast"],         128000, True),
-    ModelConfig("gpt-3.5-turbo",           "GPT-3.5 Turbo",       "openai",    ["Cloud", "Economy"],      16385,  True),
-    ModelConfig("claude-opus-4-5",         "Claude Opus 4.5",     "anthropic", ["Cloud", "Best Quality"], 200000, True),
-    ModelConfig("claude-sonnet-4-5",       "Claude Sonnet 4.5",   "anthropic", ["Cloud", "Balanced"],     200000, True),
-    ModelConfig("claude-haiku-3-5",        "Claude Haiku 3.5",    "anthropic", ["Cloud", "Fast"],         200000, True),
-    ModelConfig("gemini-2.0-flash",        "Gemini 2.0 Flash",    "google",    ["Cloud", "Fast"],         1048576, True),
-    ModelConfig("gemini-2.0-pro",          "Gemini 2.0 Pro",      "google",    ["Cloud", "Best Quality"], 1048576, True),
-    ModelConfig("llama-3.3-70b-versatile", "Llama 3.3 70B (Groq)","groq",      ["Cloud", "Fast"],         32768,  True),
-    ModelConfig("mixtral-8x7b-32768",      "Mixtral 8x7B (Groq)", "groq",      ["Cloud", "Fast"],         32768,  True),
+    # OpenAI
+    ModelConfig("gpt-4o",                  "GPT-4o",              "openai",      ["Cloud", "Best Quality"], 128000, True),
+    ModelConfig("gpt-4o-mini",             "GPT-4o Mini",         "openai",      ["Cloud", "Fast"],         128000, True),
+    ModelConfig("gpt-3.5-turbo",           "GPT-3.5 Turbo",       "openai",      ["Cloud", "Economy"],      16385,  True),
+    # Anthropic
+    ModelConfig("claude-opus-4-5",         "Claude Opus 4.5",     "anthropic",   ["Cloud", "Best Quality"], 200000, True),
+    ModelConfig("claude-sonnet-4-5",       "Claude Sonnet 4.5",   "anthropic",   ["Cloud", "Balanced"],     200000, True),
+    ModelConfig("claude-haiku-3-5",        "Claude Haiku 3.5",    "anthropic",   ["Cloud", "Fast"],         200000, True),
+    # Google
+    ModelConfig("gemini-2.0-flash",        "Gemini 2.0 Flash",    "google",      ["Cloud", "Fast"],         1048576, True),
+    ModelConfig("gemini-2.0-pro",          "Gemini 2.0 Pro",      "google",      ["Cloud", "Best Quality"], 1048576, True),
+    # Groq
+    ModelConfig("llama-3.3-70b-versatile", "Llama 3.3 70B (Groq)","groq",        ["Cloud", "Fast"],         32768,  True),
+    ModelConfig("mixtral-8x7b-32768",      "Mixtral 8x7B (Groq)", "groq",        ["Cloud", "Fast"],         32768,  True),
+    # DeepSeek
+    ModelConfig("deepseek-chat",           "DeepSeek Chat",       "deepseek",    ["Cloud", "Reasoning"],    64000,  True),
+    ModelConfig("deepseek-reasoner",       "DeepSeek Reasoner",   "deepseek",    ["Cloud", "Reasoning"],    64000,  True),
+    # Kimi (Moonshot)
+    ModelConfig("moonshot-v1-8k",          "Kimi 8K",             "moonshot",    ["Cloud", "Fast"],         8000,   True),
+    ModelConfig("moonshot-v1-32k",         "Kimi 32K",            "moonshot",    ["Cloud", "Balanced"],     32000,  True),
+    ModelConfig("moonshot-v1-128k",        "Kimi 128K",           "moonshot",    ["Cloud", "Long Context"], 128000, True),
+    # Qwen (Alibaba DashScope)
+    ModelConfig("qwen-turbo",              "Qwen Turbo",          "qwen",        ["Cloud", "Fast"],         8000,   True),
+    ModelConfig("qwen-plus",               "Qwen Plus",           "qwen",        ["Cloud", "Balanced"],     32000,  True),
+    ModelConfig("qwen-max",                "Qwen Max",            "qwen",        ["Cloud", "Best Quality"], 32000,  True),
+    # OpenRouter
+    ModelConfig("openrouter/anthropic/claude-3.5-sonnet",             "Claude 3.5 (OpenRouter)",      "openrouter", ["Cloud", "Balanced"],     200000, True),
+    ModelConfig("openrouter/meta-llama/llama-3.3-70b-instruct",       "Llama 3.3 70B (OpenRouter)",   "openrouter", ["Cloud", "Fast"],         128000, True),
+    ModelConfig("openrouter/google/gemma-3-27b-it",                   "Gemma 3 27B (OpenRouter)",     "openrouter", ["Cloud", "Balanced"],     128000, True),
+    ModelConfig("openrouter/mistralai/mistral-nemo",                  "Mistral Nemo (OpenRouter)",    "openrouter", ["Cloud", "Fast"],          128000, True),
+    # HuggingFace Inference API
+    ModelConfig("meta-llama/Meta-Llama-3-8B-Instruct",  "Llama 3 8B (HF)",      "huggingface", ["Cloud", "Open Source"], 8192,  True),
+    ModelConfig("mistralai/Mistral-7B-Instruct-v0.3",   "Mistral 7B (HF)",      "huggingface", ["Cloud", "Open Source"], 8192,  True),
+    ModelConfig("Qwen/Qwen2.5-7B-Instruct",             "Qwen 2.5 7B (HF)",     "huggingface", ["Cloud", "Open Source"], 32000, True),
 ]
 
 ALL_MODELS = LOCAL_MODELS + CLOUD_MODELS
@@ -153,10 +177,15 @@ SESSION_DEFAULTS: dict = {
 # API key env-var names
 # ---------------------------------------------------------------------------
 API_KEY_ENV_VARS = {
-    "openai":    "OPENAI_API_KEY",
-    "anthropic": "ANTHROPIC_API_KEY",
-    "google":    "GOOGLE_API_KEY",
-    "groq":      "GROQ_API_KEY",
+    "openai":       "OPENAI_API_KEY",
+    "anthropic":    "ANTHROPIC_API_KEY",
+    "google":       "GOOGLE_API_KEY",
+    "groq":         "GROQ_API_KEY",
+    "deepseek":     "DEEPSEEK_API_KEY",
+    "moonshot":     "MOONSHOT_API_KEY",
+    "qwen":         "DASHSCOPE_API_KEY",
+    "openrouter":   "OPENROUTER_API_KEY",
+    "huggingface":  "HF_API_KEY",
 }
 
 def get_api_key(provider: str) -> str | None:

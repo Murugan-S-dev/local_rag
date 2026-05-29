@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type {
   Project, Chat, ChatMessage, Model, SystemStatus,
-  ChatMode, MainTheme, AccentTheme,
+  ChatMode, MainTheme, AccentTheme, FontTheme,
 } from "../lib/types";
 
 interface AppStore {
@@ -51,6 +51,8 @@ interface AppStore {
   setMainTheme: (t: MainTheme) => void;
   accentTheme: AccentTheme;
   setAccentTheme: (t: AccentTheme) => void;
+  fontTheme: FontTheme;
+  setFontTheme: (f: FontTheme) => void;
   // Toggles
   memoryEnabled: boolean;
   setMemoryEnabled: (v: boolean) => void;
@@ -119,6 +121,11 @@ export const useAppStore = create<AppStore>()(
         document.documentElement.setAttribute("data-accent", accentTheme);
         set({ accentTheme });
       },
+      fontTheme: "inter",
+      setFontTheme: (fontTheme) => {
+        document.documentElement.setAttribute("data-font", fontTheme);
+        set({ fontTheme });
+      },
 
       memoryEnabled: true,
       setMemoryEnabled: (memoryEnabled) => set({ memoryEnabled }),
@@ -134,6 +141,7 @@ export const useAppStore = create<AppStore>()(
         currentMode: s.currentMode,
         mainTheme: s.mainTheme,
         accentTheme: s.accentTheme,
+        fontTheme: s.fontTheme,
         memoryEnabled: s.memoryEnabled,
         autoCompileWiki: s.autoCompileWiki,
         showSources: s.showSources,

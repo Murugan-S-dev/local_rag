@@ -1,0 +1,1 @@
+- [CSS import order](css-import-order.md) — external @import url() must precede @import "tailwindcss" or PostCSS throws "must precede all other statements".

@@ -14,23 +14,22 @@ import {
 
 type Tab = "documents" | "wiki";
 
-export function KnowledgePage() {
+export function DataSourcePage() {
   const { currentProjectId, autoCompileWiki, currentModelId } = useAppStore();
   const [tab, setTab] = useState<Tab>("documents");
 
   if (!currentProjectId) {
     return (
       <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: "hsl(var(--text-muted))", fontSize: ".9rem" }}>
-        Select a project to manage its knowledge.
+        Select a project to manage its data sources.
       </div>
     );
   }
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
-      {/* Header */}
       <div style={{ padding: "16px 20px 0", borderBottom: "1px solid hsl(var(--border-subtle))", background: "hsl(var(--bg-surface))", flexShrink: 0 }}>
-        <h2 style={{ fontSize: "1rem", fontWeight: 700, color: "hsl(var(--text))", margin: "0 0 12px" }}>Knowledge</h2>
+        <h2 style={{ fontSize: "1rem", fontWeight: 700, color: "hsl(var(--text))", margin: "0 0 12px" }}>Data Source</h2>
         <div style={{ display: "flex", gap: 2 }}>
           {(["documents", "wiki"] as Tab[]).map((t) => (
             <button
@@ -62,8 +61,6 @@ export function KnowledgePage() {
     </div>
   );
 }
-
-/* ─── Documents tab ──────────────────────────────────────────────────────── */
 
 function DocumentsTab({ projectId, autoCompileWiki, wikiModelId }: { projectId: string; autoCompileWiki: boolean; wikiModelId: string }) {
   const qc = useQueryClient();
@@ -100,7 +97,7 @@ function DocumentsTab({ projectId, autoCompileWiki, wikiModelId }: { projectId: 
         setUploadStatus(`Error: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
-    setUploadStatus(autoCompileWiki ? `Done ✓ — wiki compiling in background` : `Done ✓ — ${done} file(s) uploaded`);
+    setUploadStatus(autoCompileWiki ? "Done ✓ — wiki compiling in background" : `Done ✓ — ${done} file(s) uploaded`);
     setUploadProgress(100);
     await qc.invalidateQueries({ queryKey: ["documents", projectId] });
     setTimeout(() => { setUploading(false); setUploadProgress(0); setUploadStatus(""); }, 3000);
@@ -117,7 +114,6 @@ function DocumentsTab({ projectId, autoCompileWiki, wikiModelId }: { projectId: 
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", overflow: "auto", padding: 20, gap: 16 }}>
-      {/* Drop zone */}
       <div
         className={`drop-zone${dragOver ? " drag-over" : ""}`}
         onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
@@ -133,14 +129,13 @@ function DocumentsTab({ projectId, autoCompileWiki, wikiModelId }: { projectId: 
         <div style={{ fontSize: ".75rem", color: "hsl(var(--text-faint))" }}>
           PDF · DOCX · PPTX · XLSX · TXT · MD · JPG · PNG
         </div>
-        <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 6 }}>
+        <div style={{ marginTop: 8 }}>
           <span style={{ fontSize: ".72rem", color: autoCompileWiki ? "hsl(var(--primary))" : "hsl(var(--text-faint))" }}>
             {autoCompileWiki ? "✓ Wiki auto-compile ON" : "Wiki auto-compile OFF"}
           </span>
         </div>
       </div>
 
-      {/* Upload progress */}
       {uploading && (
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <div className="progress-bar-track">
@@ -150,7 +145,6 @@ function DocumentsTab({ projectId, autoCompileWiki, wikiModelId }: { projectId: 
         </div>
       )}
 
-      {/* Stats */}
       {stats && (
         <div style={{ display: "flex", gap: 12 }}>
           <Stat label="Documents" value={String(docs.length)} />
@@ -158,7 +152,6 @@ function DocumentsTab({ projectId, autoCompileWiki, wikiModelId }: { projectId: 
         </div>
       )}
 
-      {/* Document list */}
       {isLoading ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           {[1, 2, 3].map((i) => <div key={i} className="skeleton" style={{ height: 52 }} />)}
@@ -195,8 +188,6 @@ function DocumentsTab({ projectId, autoCompileWiki, wikiModelId }: { projectId: 
     </div>
   );
 }
-
-/* ─── Wiki tab ────────────────────────────────────────────────────────────── */
 
 function WikiTab({ projectId }: { projectId: string }) {
   const qc = useQueryClient();
@@ -236,9 +227,7 @@ function WikiTab({ projectId }: { projectId: string }) {
     const blob = new Blob([content], { type: "text/markdown" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url;
-    a.download = `${slug}.md`;
-    a.click();
+    a.href = url; a.download = `${slug}.md`; a.click();
     URL.revokeObjectURL(url);
   };
 
@@ -247,7 +236,6 @@ function WikiTab({ projectId }: { projectId: string }) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", overflow: "auto", padding: 20, gap: 14 }}>
-      {/* Stats + actions */}
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         {stats && (
           <>
@@ -265,7 +253,6 @@ function WikiTab({ projectId }: { projectId: string }) {
         </div>
       </div>
 
-      {/* Search */}
       <div style={{ display: "flex", gap: 6 }}>
         <input
           className="input-base"
@@ -279,7 +266,6 @@ function WikiTab({ projectId }: { projectId: string }) {
         </button>
       </div>
 
-      {/* Search results */}
       {searchResults !== null && (
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -302,7 +288,6 @@ function WikiTab({ projectId }: { projectId: string }) {
         </div>
       )}
 
-      {/* Wiki pages */}
       {isLoading ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           {[1, 2, 3].map((i) => <div key={i} className="skeleton" style={{ height: 44 }} />)}
@@ -321,9 +306,7 @@ function WikiTab({ projectId }: { projectId: string }) {
               >
                 <BookOpen size={14} style={{ color: "hsl(var(--primary))", flexShrink: 0 }} />
                 <span style={{ flex: 1, fontSize: ".84rem", fontWeight: 500 }}>{page.title}</span>
-                <span style={{ fontSize: ".7rem", color: "hsl(var(--text-faint))" }}>
-                  {new Date(page.modified).toLocaleDateString()}
-                </span>
+                <span style={{ fontSize: ".7rem", color: "hsl(var(--text-faint))" }}>{new Date(page.modified).toLocaleDateString()}</span>
                 <button
                   className="btn-icon"
                   style={{ padding: 2, flexShrink: 0 }}
@@ -346,13 +329,10 @@ function WikiTab({ projectId }: { projectId: string }) {
         </div>
       )}
 
-      {/* Import modal */}
       {showImport && <ImportModal projectId={projectId} onClose={() => setShowImport(false)} onImport={() => qc.invalidateQueries({ queryKey: ["wiki", projectId] })} />}
     </div>
   );
 }
-
-/* ─── Import modal ────────────────────────────────────────────────────────── */
 
 function ImportModal({ projectId, onClose, onImport }: { projectId: string; onClose: () => void; onImport: () => void }) {
   const { data } = useQuery({ queryKey: ["projects"], queryFn: fetchProjects });
@@ -379,7 +359,7 @@ function ImportModal({ projectId, onClose, onImport }: { projectId: string; onCl
           <button className="btn-icon" onClick={onClose}><X size={15} /></button>
         </div>
         <p style={{ fontSize: ".82rem", color: "hsl(var(--text-muted))", marginBottom: 14 }}>
-          Imported pages will be added as separate entities and won't interfere with existing wiki content.
+          Imported pages are added as separate entries — they won't overwrite existing wiki content.
         </p>
         {otherProjects.length === 0 ? (
           <p style={{ fontSize: ".82rem", color: "hsl(var(--text-faint))" }}>No other projects available.</p>

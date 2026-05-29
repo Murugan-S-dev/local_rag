@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Nunito:wght@400;500;600;700&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap');
 @import "tailwindcss";
 
 /* ──────────────────────────────────────────────────────────────────────────────
@@ -32,8 +33,38 @@
   color-scheme: light;
 }
 
+/* Midnight — deep navy blue-black */
+[data-theme="midnight"] {
+  --bg: 230 35% 5%;
+  --bg-surface: 230 30% 8%;
+  --bg-elevated: 230 28% 12%;
+  --bg-hover: 230 26% 16%;
+  --border: 230 24% 20%;
+  --border-subtle: 230 22% 15%;
+  --text: 220 30% 90%;
+  --text-muted: 220 18% 52%;
+  --text-faint: 220 14% 36%;
+  --shadow: 0 2px 16px rgba(0,0,0,.65);
+  color-scheme: dark;
+}
+
+/* Sepia — warm parchment */
+[data-theme="sepia"] {
+  --bg: 36 30% 94%;
+  --bg-surface: 36 28% 97%;
+  --bg-elevated: 36 24% 90%;
+  --bg-hover: 36 22% 85%;
+  --border: 36 20% 78%;
+  --border-subtle: 36 18% 86%;
+  --text: 25 30% 18%;
+  --text-muted: 25 18% 44%;
+  --text-faint: 25 12% 60%;
+  --shadow: 0 2px 12px rgba(90,60,20,.12);
+  color-scheme: light;
+}
+
 /* ──────────────────────────────────────────────────────────────────────────────
-   Accent colour tokens
+   Accent color tokens
 ────────────────────────────────────────────────────────────────────────────── */
 :root,
 [data-accent="green"] {
@@ -81,6 +112,80 @@
   --user-bubble-border: 350 40% 28%;
 }
 
+[data-accent="cyan"] {
+  --primary: 189 94% 43%;
+  --primary-fg: 189 94% 8%;
+  --ring: 189 80% 38%;
+  --glow: rgba(6,182,212,.18);
+  --user-bubble: 189 55% 16%;
+  --user-bubble-border: 189 45% 26%;
+}
+
+[data-accent="teal"] {
+  --primary: 171 77% 40%;
+  --primary-fg: 171 77% 8%;
+  --ring: 171 65% 35%;
+  --glow: rgba(20,184,166,.18);
+  --user-bubble: 171 50% 15%;
+  --user-bubble-border: 171 40% 25%;
+}
+
+[data-accent="indigo"] {
+  --primary: 239 84% 67%;
+  --primary-fg: 239 84% 10%;
+  --ring: 239 70% 58%;
+  --glow: rgba(99,102,241,.18);
+  --user-bubble: 239 55% 18%;
+  --user-bubble-border: 239 44% 30%;
+}
+
+[data-accent="orange"] {
+  --primary: 25 95% 53%;
+  --primary-fg: 25 95% 8%;
+  --ring: 25 82% 46%;
+  --glow: rgba(249,115,22,.18);
+  --user-bubble: 25 62% 16%;
+  --user-bubble-border: 25 52% 28%;
+}
+
+[data-accent="pink"] {
+  --primary: 330 82% 60%;
+  --primary-fg: 330 82% 10%;
+  --ring: 330 68% 52%;
+  --glow: rgba(236,72,153,.18);
+  --user-bubble: 330 52% 17%;
+  --user-bubble-border: 330 42% 28%;
+}
+
+/* Light-mode accent overrides — lighter user bubbles */
+[data-theme="light"] [data-accent],
+[data-theme="sepia"] [data-accent],
+[data-theme="light"],
+[data-theme="sepia"] {
+  --user-bubble: var(--primary) / .1;
+  --user-bubble-border: var(--primary) / .22;
+}
+
+/* ──────────────────────────────────────────────────────────────────────────────
+   Font families
+────────────────────────────────────────────────────────────────────────────── */
+:root,
+[data-font="inter"] {
+  --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+[data-font="system"] {
+  --font-body: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+[data-font="mono"] {
+  --font-body: "JetBrains Mono", "Fira Code", "Cascadia Code", ui-monospace, monospace;
+}
+[data-font="serif"] {
+  --font-body: "Lora", Georgia, "Times New Roman", serif;
+}
+[data-font="rounded"] {
+  --font-body: "Nunito", "Varela Round", -apple-system, sans-serif;
+}
+
 /* ──────────────────────────────────────────────────────────────────────────────
    Base
 ────────────────────────────────────────────────────────────────────────────── */
@@ -92,7 +197,7 @@ html, body, #root {
   padding: 0;
   background: hsl(var(--bg));
   color: hsl(var(--text));
-  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
+  font-family: var(--font-body, "Inter", system-ui, sans-serif);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -140,7 +245,7 @@ html, body, #root {
 .prose-chat ul,.prose-chat ol { padding-left: 1.4em; margin: .4em 0; }
 .prose-chat li { margin: .15em 0; }
 .prose-chat code {
-  font-family: "Fira Code","JetBrains Mono",monospace;
+  font-family: "JetBrains Mono","Fira Code",monospace;
   font-size: 0.85em;
   background: hsl(var(--bg-hover));
   border: 1px solid hsl(var(--border-subtle));
@@ -292,7 +397,7 @@ html, body, #root {
 @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .45; } }
 
 /* ──────────────────────────────────────────────────────────────────────────────
-   TopBar
+   TopBar + Sidebar layout
 ────────────────────────────────────────────────────────────────────────────── */
 .topbar {
   height: 48px;
@@ -405,11 +510,27 @@ select.input-base { cursor: pointer; }
 }
 
 /* ──────────────────────────────────────────────────────────────────────────────
-   Colour swatches
+   Color swatches
 ────────────────────────────────────────────────────────────────────────────── */
-.swatch { width: 28px; height: 28px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; transition: border-color .15s, transform .1s; }
-.swatch:hover { transform: scale(1.12); }
-.swatch.chosen { border-color: hsl(var(--text)); }
+.swatch { width: 24px; height: 24px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; transition: border-color .15s, transform .1s; }
+.swatch:hover { transform: scale(1.15); }
+.swatch.chosen { border-color: hsl(var(--text)); box-shadow: 0 0 0 2px hsl(var(--bg)); }
+
+/* Font preview buttons */
+.font-btn {
+  padding: 8px 14px;
+  border-radius: 9px;
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--bg-elevated));
+  color: hsl(var(--text-muted));
+  cursor: pointer;
+  font-size: .82rem;
+  transition: border-color .15s, color .15s, background .15s;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  min-width: 68px;
+}
+.font-btn:hover { background: hsl(var(--bg-hover)); color: hsl(var(--text)); }
+.font-btn.chosen { border-color: hsl(var(--primary)); color: hsl(var(--primary)); background: hsl(var(--primary) / .08); }
 
 .skeleton { background: hsl(var(--bg-elevated)); border-radius: 6px; animation: shimmer 1.6s ease-in-out infinite; }
 @keyframes shimmer { 0%,100% { opacity: .6; } 50% { opacity: 1; } }

@@ -1,12 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAppStore } from "../store/appStore";
 import {
-  fetchProjects, createProject, deleteProject,
+  fetchProjects, createProject, deleteProject, renameProject,
+  exportProjectZip, importProjectZip,
   fetchChats, createChat, deleteChat,
 } from "../lib/api";
 import {
   FolderOpen, FolderPlus, MessageSquare, Plus, Trash2,
-  BookOpen, FileText, Settings, ChevronLeft, Bot, X,
+  Database, Settings, ChevronLeft, Bot,
+  MoreHorizontal, Download, Upload, Pencil, Check,
 } from "lucide-react";
 
 export function Sidebar() {
@@ -16,20 +18,34 @@ export function Sidebar() {
     chats, setChats,
     currentChatId, setCurrentChatId,
     currentView, setCurrentView,
-    clearMessages, setMessages,
+    clearMessages,
     sidebarOpen, setSidebarOpen,
   } = useAppStore();
 
   const [newProjectName, setNewProjectName] = useState("");
   const [showNewProject, setShowNewProject] = useState(false);
   const [loadingChats, setLoadingChats] = useState(false);
+  const [projectMenu, setProjectMenu] = useState<string | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameVal, setRenameVal] = useState("");
+  const menuRef = useRef<HTMLDivElement>(null);
+  const importRef = useRef<HTMLInputElement>(null);
 
-  // Load projects on mount
+  useEffect(() => {
+    if (!projectMenu) return;
+    const handler = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setProjectMenu(null);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [projectMenu]);
+
   useEffect(() => {
     fetchProjects()
       .then(({ projects: ps }) => {
         setProjects(ps);
-        // Auto-select default project if none selected
         if (!currentProjectId && ps.length > 0) {
           const def = ps.find((p) => p.id === "default") ?? ps[0];
           setCurrentProjectId(def.id);
@@ -38,7 +54,6 @@ export function Sidebar() {
       .catch(() => {});
   }, []);
 
-  // Load chats when project changes
   useEffect(() => {
     if (!currentProjectId) return;
     setLoadingChats(true);
@@ -52,7 +67,8 @@ export function Sidebar() {
     setCurrentProjectId(id);
     setCurrentChatId(null);
     clearMessages();
-    setCurrentView("chat");
+    if (currentView === "knowledge") setCurrentView("chat");
+    else if (currentView !== "settings") setCurrentView("chat");
   };
 
   const handleNewChat = async () => {
@@ -72,7 +88,6 @@ export function Sidebar() {
     setCurrentChatId(chatId);
     clearMessages();
     setCurrentView("chat");
-    // Messages will be loaded by ChatPage
   };
 
   const handleDeleteChat = async (e: React.MouseEvent, chatId: string) => {
@@ -81,10 +96,7 @@ export function Sidebar() {
     await deleteChat(currentProjectId, chatId).catch(() => {});
     const { chats: cs } = await fetchChats(currentProjectId);
     setChats(cs);
-    if (chatId === currentChatId) {
-      setCurrentChatId(null);
-      clearMessages();
-    }
+    if (chatId === currentChatId) { setCurrentChatId(null); clearMessages(); }
   };
 
   const handleCreateProject = async () => {
@@ -98,8 +110,8 @@ export function Sidebar() {
     setShowNewProject(false);
   };
 
-  const handleDeleteProject = async (e: React.MouseEvent, id: string) => {
-    e.stopPropagation();
+  const handleDeleteProject = async (id: string) => {
+    setProjectMenu(null);
     if (id === "default") return;
     if (!confirm("Delete this project and all its data?")) return;
     await deleteProject(id).catch(() => {});
@@ -108,6 +120,39 @@ export function Sidebar() {
     if (id === currentProjectId) {
       const def = ps.find((p) => p.id === "default") ?? ps[0];
       if (def) setCurrentProjectId(def.id);
+    }
+  };
+
+  const handleStartRename = (id: string, currentName: string) => {
+    setProjectMenu(null);
+    setRenamingId(id);
+    setRenameVal(currentName);
+  };
+
+  const handleConfirmRename = async () => {
+    if (!renamingId || !renameVal.trim()) { setRenamingId(null); return; }
+    await renameProject(renamingId, renameVal.trim()).catch(() => {});
+    const { projects: ps } = await fetchProjects();
+    setProjects(ps);
+    setRenamingId(null);
+  };
+
+  const handleExport = async (id: string, name: string) => {
+    setProjectMenu(null);
+    await exportProjectZip(id, name).catch((err) => alert(`Export failed: ${err instanceof Error ? err.message : String(err)}`));
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const { project } = await importProjectZip(file);
+      const { projects: ps } = await fetchProjects();
+      setProjects(ps);
+      setCurrentProjectId(project.id);
+    } catch (err) {
+      alert(`Import failed: ${err instanceof Error ? err.message : String(err)}`);
     }
   };
 
@@ -127,11 +172,9 @@ export function Sidebar() {
         onClick={() => setSidebarOpen(true)}
         style={{
           position: "absolute", left: 8, top: 58, zIndex: 40,
-          background: "hsl(var(--bg-surface))",
-          border: "1px solid hsl(var(--border))",
-          borderRadius: 8, padding: "6px 7px",
-          cursor: "pointer", color: "hsl(var(--text-muted))",
-          display: "flex",
+          background: "hsl(var(--bg-surface))", border: "1px solid hsl(var(--border))",
+          borderRadius: 8, padding: "6px 7px", cursor: "pointer",
+          color: "hsl(var(--text-muted))", display: "flex",
         }}
       >
         <FolderOpen size={15} />
@@ -143,6 +186,8 @@ export function Sidebar() {
 
   return (
     <aside className="sidebar">
+      <input ref={importRef} type="file" accept=".zip" style={{ display: "none" }} onChange={handleImportFile} />
+
       {/* Header */}
       <div style={{ padding: "12px 10px 6px", display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid hsl(var(--border-subtle))" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -154,7 +199,7 @@ export function Sidebar() {
         </button>
       </div>
 
-      {/* Projects list */}
+      {/* Projects */}
       <div style={{ padding: "6px 6px 0" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingRight: 4 }}>
           <span className="section-label" style={{ padding: "0 4px" }}>Projects</span>
@@ -180,44 +225,119 @@ export function Sidebar() {
 
         <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
           {projects.map((p) => (
-            <div
-              key={p.id}
-              className={`nav-item ${p.id === currentProjectId ? "active" : ""}`}
-              onClick={() => handleSelectProject(p.id)}
-              style={{ justifyContent: "space-between", padding: "6px 8px" }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-                <FolderOpen size={13} style={{ flexShrink: 0 }} />
-                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</span>
+            <div key={p.id}>
+              {/* Project row */}
+              <div
+                className={`nav-item ${p.id === currentProjectId && currentView !== "knowledge" ? "active" : ""}`}
+                onClick={() => handleSelectProject(p.id)}
+                style={{ justifyContent: "space-between", padding: "6px 8px" }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, flex: 1 }}>
+                  <FolderOpen size={13} style={{ flexShrink: 0, color: p.id === currentProjectId ? "hsl(var(--primary))" : undefined }} />
+                  {renamingId === p.id ? (
+                    <input
+                      className="input-base"
+                      style={{ fontSize: ".78rem", padding: "2px 6px", height: 22, flex: 1 }}
+                      value={renameVal}
+                      onChange={(e) => setRenameVal(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") { e.stopPropagation(); void handleConfirmRename(); }
+                        if (e.key === "Escape") setRenamingId(null);
+                      }}
+                      onClick={(e) => e.stopPropagation()}
+                      autoFocus
+                    />
+                  ) : (
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</span>
+                  )}
+                </div>
+
+                <div style={{ display: "flex", alignItems: "center", gap: 2, flexShrink: 0 }}>
+                  {renamingId === p.id ? (
+                    <button className="btn-icon" style={{ padding: 2 }}
+                      onClick={(e) => { e.stopPropagation(); void handleConfirmRename(); }}>
+                      <Check size={11} />
+                    </button>
+                  ) : (
+                    <div style={{ position: "relative" }}>
+                      <button
+                        className="btn-icon"
+                        style={{ padding: 2 }}
+                        onClick={(e) => { e.stopPropagation(); setProjectMenu(projectMenu === p.id ? null : p.id); }}
+                        title="Project options"
+                      >
+                        <MoreHorizontal size={12} />
+                      </button>
+
+                      {projectMenu === p.id && (
+                        <div
+                          ref={menuRef}
+                          style={{
+                            position: "absolute", right: 0, top: "100%", zIndex: 60,
+                            background: "hsl(var(--bg-surface))",
+                            border: "1px solid hsl(var(--border))",
+                            borderRadius: 10, boxShadow: "var(--shadow)",
+                            padding: 4, minWidth: 148,
+                          }}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {[
+                            { icon: <Pencil size={12} />,  label: "Rename",         action: () => handleStartRename(p.id, p.name), danger: false },
+                            { icon: <Download size={12} />, label: "Export",         action: () => void handleExport(p.id, p.name), danger: false },
+                            { icon: <Upload size={12} />,   label: "Import Project", action: () => { setProjectMenu(null); importRef.current?.click(); }, danger: false },
+                            ...(p.id !== "default"
+                              ? [{ icon: <Trash2 size={12} />, label: "Delete", action: () => void handleDeleteProject(p.id), danger: true }]
+                              : []),
+                          ].map((item) => (
+                            <button
+                              key={item.label}
+                              onClick={item.action}
+                              style={{
+                                display: "flex", alignItems: "center", gap: 7,
+                                width: "100%", padding: "7px 10px",
+                                background: "transparent", border: "none", borderRadius: 7,
+                                cursor: "pointer", fontSize: ".8rem",
+                                color: item.danger ? "#ef4444" : "hsl(var(--text-muted))",
+                                textAlign: "left",
+                              }}
+                              onMouseEnter={(e) => { e.currentTarget.style.background = "hsl(var(--bg-elevated))"; }}
+                              onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
+                            >
+                              {item.icon} {item.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
-                {p.chat_count !== undefined && (
-                  <span style={{ fontSize: ".66rem", color: "hsl(var(--text-faint))", background: "hsl(var(--bg-hover))", borderRadius: 999, padding: "1px 5px" }}>
-                    {p.chat_count}
-                  </span>
-                )}
-                {p.id !== "default" && (
-                  <button
-                    className="btn-icon"
-                    style={{ padding: 2, opacity: 0 }}
-                    onMouseEnter={(e) => { e.currentTarget.style.opacity = "1"; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.opacity = "0"; }}
-                    onClick={(e) => void handleDeleteProject(e, p.id)}
-                    title="Delete project"
-                  >
-                    <X size={11} />
-                  </button>
-                )}
-              </div>
+
+              {/* Data Source sub-item (shown only for selected project) */}
+              {p.id === currentProjectId && (
+                <div
+                  className={`nav-item ${currentView === "knowledge" ? "active" : ""}`}
+                  onClick={() => setCurrentView("knowledge")}
+                  style={{ padding: "5px 8px 5px 26px", marginTop: 1 }}
+                >
+                  <Database size={12} style={{ flexShrink: 0 }} />
+                  <span style={{ fontSize: ".79rem" }}>Data Source</span>
+                  {(() => {
+                    const chunks = projects.find((pr) => pr.id === p.id)?.doc_chunks ?? 0;
+                    return chunks > 0
+                      ? <span style={{ marginLeft: "auto", fontSize: ".64rem", color: "hsl(var(--text-faint))" }}>{chunks} chunks</span>
+                      : null;
+                  })()}
+                </div>
+              )}
             </div>
           ))}
         </div>
       </div>
 
-      {/* Divider */}
       <div style={{ height: 1, background: "hsl(var(--border-subtle))", margin: "8px 10px" }} />
 
-      {/* Chats section */}
+      {/* Chats */}
       <div style={{ flex: 1, overflowY: "auto", padding: "0 6px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingRight: 4 }}>
           <span className="section-label" style={{ padding: "0 4px" }}>Chats</span>
@@ -234,11 +354,7 @@ export function Sidebar() {
           <div style={{ padding: "16px 8px", textAlign: "center", fontSize: ".78rem", color: "hsl(var(--text-faint))" }}>
             No chats yet.
             <br />
-            <button
-              className="btn-ghost"
-              style={{ marginTop: 8, fontSize: ".78rem" }}
-              onClick={() => void handleNewChat()}
-            >
+            <button className="btn-ghost" style={{ marginTop: 8, fontSize: ".78rem" }} onClick={() => void handleNewChat()}>
               + New chat
             </button>
           </div>
@@ -278,23 +394,10 @@ export function Sidebar() {
         )}
       </div>
 
-      {/* Divider */}
       <div style={{ height: 1, background: "hsl(var(--border-subtle))", margin: "4px 10px" }} />
 
       {/* Bottom nav */}
-      <div style={{ padding: "4px 6px 8px", display: "flex", flexDirection: "column", gap: 1 }}>
-        <div
-          className={`nav-item ${currentView === "knowledge" ? "active" : ""}`}
-          onClick={() => setCurrentView("knowledge")}
-        >
-          <FileText size={13} />
-          <span>Knowledge</span>
-          {currentProjectId && projects.find((p) => p.id === currentProjectId)?.wiki_page_count !== undefined && (
-            <span style={{ marginLeft: "auto", fontSize: ".66rem", color: "hsl(var(--text-faint))" }}>
-              {projects.find((p) => p.id === currentProjectId)?.wiki_page_count ?? 0} wiki
-            </span>
-          )}
-        </div>
+      <div style={{ padding: "4px 6px 8px" }}>
         <div
           className={`nav-item ${currentView === "settings" ? "active" : ""}`}
           onClick={() => setCurrentView("settings")}

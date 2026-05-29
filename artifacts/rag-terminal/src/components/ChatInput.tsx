@@ -5,9 +5,8 @@ import type { ChatMessage } from "../lib/types";
 import { Send, Square } from "lucide-react";
 
 const MODES = [
-  { id: "rag", label: "RAG", tip: "Search your documents" },
+  { id: "rag",  label: "RAG",  tip: "Search your documents" },
   { id: "wiki", label: "Wiki", tip: "Query the compiled wiki" },
-  { id: "agent", label: "Agent", tip: "Autonomous reasoning" },
   { id: "chat", label: "Chat", tip: "Direct conversation" },
 ] as const;
 
@@ -92,7 +91,6 @@ export function ChatInput() {
       setStreaming(false);
       abortRef.current = null;
 
-      // Persist to backend
       if (currentProjectId && currentChatId) {
         const allMsgs = [...useAppStore.getState().messages];
         const title = allMsgs.find((m) => m.role === "user")?.content.slice(0, 50) ?? "Chat";
@@ -115,15 +113,13 @@ export function ChatInput() {
   };
 
   const placeholders: Record<string, string> = {
-    rag: "Ask about your documents…",
+    rag:  "Ask about your documents…",
     wiki: "Search the knowledge wiki…",
-    agent: "Give me a task to reason through…",
     chat: "Chat with the model…",
   };
 
   return (
     <div style={{ padding: "10px 16px 14px", background: "hsl(var(--bg))" }}>
-      {/* Mode selector */}
       <div style={{ display: "flex", gap: 4, marginBottom: 8 }}>
         {MODES.map((m) => (
           <button
@@ -137,7 +133,6 @@ export function ChatInput() {
         ))}
       </div>
 
-      {/* Input box */}
       <div className="chat-input-wrap" style={{ display: "flex", alignItems: "flex-end" }}>
         <textarea
           ref={textRef}

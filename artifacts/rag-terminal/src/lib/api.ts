@@ -49,6 +49,34 @@ export const createProject = (name: string, color = "green") =>
 export const deleteProject = (projectId: string) =>
   del<{ ok: boolean }>(`/projects/${projectId}`);
 
+export const renameProject = (projectId: string, name: string) =>
+  patch<import("./types").Project>(`/projects/${projectId}`, { name });
+
+export const exportProjectZip = async (projectId: string, projectName: string): Promise<void> => {
+  const r = await fetch(`${BASE}/projects/${projectId}/export`);
+  if (!r.ok) throw new Error("Export failed");
+  const blob = await r.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${projectName.replace(/\W+/g, "_")}.zip`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+};
+
+export const importProjectZip = async (file: File): Promise<{ project: import("./types").Project; ok: boolean }> => {
+  const fd = new FormData();
+  fd.append("file", file);
+  const r = await fetch(`${BASE}/projects/import`, { method: "POST", body: fd });
+  if (!r.ok) {
+    const err = await r.json().catch(() => ({ detail: r.statusText }));
+    throw new Error((err as { detail?: string }).detail ?? r.statusText);
+  }
+  return r.json() as Promise<{ project: import("./types").Project; ok: boolean }>;
+};
+
 // ── Chats ──────────────────────────────────────────────────────────────────────
 export const fetchChats = (projectId: string) =>
   get<{ chats: import("./types").Chat[] }>(`/projects/${projectId}/chats`);
