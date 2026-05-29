@@ -40,10 +40,14 @@ except ImportError:
     LANGCHAIN_LOADERS_OK = False
 
 try:
-    from langchain.text_splitter import RecursiveCharacterTextSplitter
+    from langchain_text_splitters import RecursiveCharacterTextSplitter
     TEXT_SPLITTER_OK = True
 except ImportError:
-    TEXT_SPLITTER_OK = False
+    try:
+        from langchain.text_splitter import RecursiveCharacterTextSplitter  # type: ignore[no-redef]
+        TEXT_SPLITTER_OK = True
+    except ImportError:
+        TEXT_SPLITTER_OK = False
 
 try:
     import chromadb

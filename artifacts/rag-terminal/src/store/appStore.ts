@@ -135,7 +135,20 @@ export const useAppStore = create<AppStore>()(
       setShowSources: (showSources) => set({ showSources }),
     }),
     {
-      name: "rag-terminal-v2",
+      name: "rag-terminal-v3",
+      version: 1,
+      migrate: (persisted: unknown) => {
+        const s = persisted as Record<string, unknown>;
+        const validModes = new Set(["rag", "wiki", "chat"]);
+        if (!validModes.has(s.currentMode as string)) {
+          s.currentMode = "rag";
+        }
+        const validThemes = new Set(["dark", "light", "midnight", "sepia"]);
+        if (!validThemes.has(s.mainTheme as string)) {
+          s.mainTheme = "dark";
+        }
+        return s;
+      },
       partialize: (s) => ({
         currentModelId: s.currentModelId,
         currentMode: s.currentMode,
