@@ -1,0 +1,27 @@
+{
+  "id": "chat_052cfb3d4e6d",
+  "project_id": "tnpsc",
+  "title": "hi",
+  "mode": "chat",
+  "created_at": "2026-05-30T15:11:17.416161",
+  "updated_at": "2026-05-30T15:11:29.171731",
+  "messages": [
+    {
+      "id": "u_1780153887645",
+      "role": "user",
+      "content": "hi",
+      "timestamp": "2026-05-30T15:11:27.645Z",
+      "mode": "chat"
+    },
+    {
+      "id": "a_1780153887646",
+      "role": "assistant",
+      "content": "\u26a0 Google API key missing \u2014 add it in Settings.",
+      "timestamp": "2026-05-30T15:11:27.646Z",
+      "mode": "chat",
+      "isStreaming": false,
+      "error": true,
+      "sources": []
+    }
+  ]
+}

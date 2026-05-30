@@ -347,21 +347,74 @@ export function Sidebar() {
                 </div>
               </div>
 
-              {/* Data Source sub-item */}
+              {/* Expanded sub-items for the active project */}
               {p.id === currentProjectId && (
-                <div
-                  className={`nav-item ${currentView === "knowledge" ? "active" : ""}`}
-                  onClick={() => setCurrentView("knowledge")}
-                  style={{ padding: "5px 8px 5px 26px", marginTop: 1 }}
-                >
-                  <Database size={12} style={{ flexShrink: 0 }} />
-                  <span style={{ fontSize: ".79rem" }}>Data Source</span>
-                  {(() => {
-                    const chunks = projects.find((pr) => pr.id === p.id)?.doc_chunks ?? 0;
-                    return chunks > 0
-                      ? <span style={{ marginLeft: "auto", fontSize: ".64rem", color: "hsl(var(--text-faint))" }}>{chunks} chunks</span>
-                      : null;
-                  })()}
+                <div style={{ paddingLeft: 10, marginTop: 1, display: "flex", flexDirection: "column", gap: 1 }}>
+                  {/* Chats header row */}
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "3px 4px 3px 8px" }}>
+                    <span style={{ fontSize: ".67rem", fontWeight: 600, letterSpacing: ".06em", textTransform: "uppercase", color: "hsl(var(--text-faint))" }}>
+                      Chats
+                    </span>
+                    <button className="btn-icon" title="New chat" style={{ padding: 2 }} onClick={() => void handleNewChat()}>
+                      <Plus size={11} />
+                    </button>
+                  </div>
+
+                  {/* Chat list */}
+                  {loadingChats ? (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 3, padding: "2px 4px" }}>
+                      {[1, 2].map((i) => <div key={i} className="skeleton" style={{ height: 28, borderRadius: 7 }} />)}
+                    </div>
+                  ) : projectChats.length === 0 ? (
+                    <div style={{ padding: "6px 8px", fontSize: ".76rem", color: "hsl(var(--text-faint))" }}>
+                      No chats — type to start one.
+                    </div>
+                  ) : (
+                    projectChats.map((chat) => (
+                      <div
+                        key={chat.id}
+                        className={`nav-item ${chat.id === currentChatId ? "active" : ""}`}
+                        onClick={() => handleSelectChat(chat.id)}
+                        onMouseEnter={() => setHoveredChat(chat.id)}
+                        onMouseLeave={() => setHoveredChat(null)}
+                        style={{ padding: "5px 6px 5px 8px", gap: 5 }}
+                      >
+                        <MessageSquare size={10} style={{ flexShrink: 0, opacity: .7 }} />
+                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: ".8rem", flex: 1 }}>
+                          {chat.title}
+                        </span>
+                        <button
+                          className="btn-icon"
+                          style={{
+                            padding: 2, flexShrink: 0,
+                            opacity: hoveredChat === chat.id || chat.id === currentChatId ? 1 : 0,
+                            transition: "opacity .15s",
+                            color: "#ef4444",
+                          }}
+                          onClick={(e) => void handleDeleteChat(e, chat.id)}
+                          title="Delete chat"
+                        >
+                          <Trash2 size={10} />
+                        </button>
+                      </div>
+                    ))
+                  )}
+
+                  {/* Data Source sub-item */}
+                  <div
+                    className={`nav-item ${currentView === "knowledge" ? "active" : ""}`}
+                    onClick={() => setCurrentView("knowledge")}
+                    style={{ padding: "5px 6px 5px 8px", marginTop: 2 }}
+                  >
+                    <Database size={12} style={{ flexShrink: 0 }} />
+                    <span style={{ fontSize: ".79rem" }}>Data Source</span>
+                    {(() => {
+                      const chunks = projects.find((pr) => pr.id === p.id)?.doc_chunks ?? 0;
+                      return chunks > 0
+                        ? <span style={{ marginLeft: "auto", fontSize: ".64rem", color: "hsl(var(--text-faint))" }}>{chunks} chunks</span>
+                        : null;
+                    })()}
+                  </div>
                 </div>
               )}
             </div>
@@ -370,70 +423,6 @@ export function Sidebar() {
       </div>
 
       <div style={{ height: 1, background: "hsl(var(--border-subtle))", margin: "8px 10px" }} />
-
-      {/* Chats */}
-      <div style={{ flex: 1, overflowY: "auto", padding: "0 6px" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingRight: 4 }}>
-          <span className="section-label" style={{ padding: "0 4px" }}>Chats</span>
-          <button className="btn-icon" title="New chat" onClick={() => void handleNewChat()}>
-            <Plus size={13} />
-          </button>
-        </div>
-
-        {loadingChats ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 4, padding: "4px 2px" }}>
-            {[1, 2, 3].map((i) => <div key={i} className="skeleton" style={{ height: 34, borderRadius: 8 }} />)}
-          </div>
-        ) : projectChats.length === 0 ? (
-          <div style={{ padding: "16px 8px", textAlign: "center", fontSize: ".78rem", color: "hsl(var(--text-faint))" }}>
-            No chats yet.
-            <br />
-            <button className="btn-ghost" style={{ marginTop: 8, fontSize: ".78rem" }} onClick={() => void handleNewChat()}>
-              + New chat
-            </button>
-          </div>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
-            {projectChats.map((chat) => (
-              <div
-                key={chat.id}
-                className={`nav-item ${chat.id === currentChatId ? "active" : ""}`}
-                onClick={() => handleSelectChat(chat.id)}
-                onMouseEnter={() => setHoveredChat(chat.id)}
-                onMouseLeave={() => setHoveredChat(null)}
-                style={{ flexDirection: "column", alignItems: "flex-start", padding: "7px 8px", gap: 2 }}
-              >
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 5, minWidth: 0 }}>
-                    <MessageSquare size={11} style={{ flexShrink: 0, marginTop: 1 }} />
-                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: ".82rem" }}>
-                      {chat.title}
-                    </span>
-                  </div>
-                  <button
-                    className="btn-icon"
-                    style={{
-                      padding: 2, flexShrink: 0,
-                      opacity: hoveredChat === chat.id || chat.id === currentChatId ? 1 : 0.25,
-                      transition: "opacity .15s",
-                      color: "#ef4444",
-                    }}
-                    onClick={(e) => void handleDeleteChat(e, chat.id)}
-                    title="Delete chat"
-                  >
-                    <Trash2 size={10} />
-                  </button>
-                </div>
-                <span style={{ fontSize: ".68rem", color: "hsl(var(--text-faint))", paddingLeft: 16 }}>
-                  {relativeTime(chat.updated_at || chat.created_at)}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div style={{ height: 1, background: "hsl(var(--border-subtle))", margin: "4px 10px" }} />
 
       {/* Bottom nav */}
       <div style={{ padding: "4px 6px 8px" }}>
