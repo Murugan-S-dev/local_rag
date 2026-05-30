@@ -1,4 +1,4 @@
-import { useRef, useState, useCallback } from "react";
+import { useRef, useState, useCallback, useEffect } from "react";
 import { useAppStore } from "../store/appStore";
 import { streamChat, updateChat, createChat, fetchChats } from "../lib/api";
 import type { ChatMessage } from "../lib/types";
@@ -29,6 +29,16 @@ export function ChatInput() {
   const [text, setText] = useState("");
   const abortRef = useRef<(() => void) | null>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const s = (e as CustomEvent<string>).detail;
+      setText(s);
+      setTimeout(() => textRef.current?.focus(), 0);
+    };
+    window.addEventListener("rag-set-input", handler);
+    return () => window.removeEventListener("rag-set-input", handler);
+  }, []);
 
   const submit = useCallback(async () => {
     const q = text.trim();

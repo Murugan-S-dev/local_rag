@@ -144,13 +144,16 @@ export async function* streamChat(
       if (!line.startsWith("data: ")) continue;
       const raw = line.slice(6).trim();
       if (!raw) continue;
+      let parsed: Record<string, unknown>;
       try {
-        const parsed = JSON.parse(raw);
-        if (parsed.error) throw new Error(parsed.error);
-        if (parsed.token) yield parsed.token as string;
-        if (parsed.sources) onSources(parsed.sources);
-        if (parsed.done) return;
-      } catch { /* skip */ }
+        parsed = JSON.parse(raw) as Record<string, unknown>;
+      } catch {
+        continue; // skip malformed JSON only
+      }
+      if (parsed.error) throw new Error(String(parsed.error));
+      if (parsed.token) yield String(parsed.token);
+      if (parsed.sources) onSources(parsed.sources as import("./types").Source[]);
+      if (parsed.done) return;
     }
   }
 }

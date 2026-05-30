@@ -172,13 +172,9 @@ function EmptyState({ projectName, onNewChat, currentProjectId, currentChatId, c
             {projectName ?? "Project"}
           </p>
           <p style={{ color: "hsl(var(--text-muted))", fontSize: ".85rem", marginTop: 4 }}>
-            Start a new chat to begin.
+            Type a message below — a chat will be created automatically.
           </p>
         </div>
-        <button className="btn-primary" onClick={onNewChat} style={{ marginTop: 4, display: "flex", alignItems: "center", gap: 6 }}>
-          <MessageSquarePlus size={14} />
-          New Chat
-        </button>
       </div>
     );
   }
@@ -201,14 +197,7 @@ function EmptyState({ projectName, onNewChat, currentProjectId, currentChatId, c
             key={s}
             className="btn-ghost"
             style={{ cursor: "pointer", fontSize: ".78rem" }}
-            onClick={() => {
-              const ta = document.querySelector<HTMLTextAreaElement>(".chat-input-wrap textarea");
-              if (ta) {
-                ta.value = s;
-                ta.dispatchEvent(new Event("input", { bubbles: true }));
-                ta.focus();
-              }
-            }}
+            onClick={() => window.dispatchEvent(new CustomEvent("rag-set-input", { detail: s }))}
           >
             {s}
           </span>
