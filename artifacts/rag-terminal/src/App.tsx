@@ -12,13 +12,24 @@ const queryClient = new QueryClient({
 });
 
 function AppShell() {
-  const { currentView, mainTheme, accentTheme, fontTheme } = useAppStore();
+  const { currentView, mainTheme, accentTheme, fontTheme, customAccentHsl } = useAppStore();
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", mainTheme);
-    document.documentElement.setAttribute("data-accent", accentTheme);
     document.documentElement.setAttribute("data-font", fontTheme ?? "inter");
-  }, [mainTheme, accentTheme, fontTheme]);
+    if (accentTheme === "custom" && customAccentHsl) {
+      document.documentElement.style.setProperty("--primary", customAccentHsl);
+      const parts = customAccentHsl.split(/[\s%]+/).map(Number);
+      const [h, s, l] = parts;
+      document.documentElement.style.setProperty("--primary-hover", `${h} ${s}% ${Math.min(l + 8, 92)}%`);
+      document.documentElement.style.setProperty("--ring", `${h} ${s}% ${Math.min(l + 10, 92)}% / .35`);
+    } else {
+      document.documentElement.setAttribute("data-accent", accentTheme);
+      document.documentElement.style.removeProperty("--primary");
+      document.documentElement.style.removeProperty("--primary-hover");
+      document.documentElement.style.removeProperty("--ring");
+    }
+  }, [mainTheme, accentTheme, fontTheme, customAccentHsl]);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100vh", overflow: "hidden" }}>

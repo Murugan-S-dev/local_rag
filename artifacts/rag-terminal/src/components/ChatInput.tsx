@@ -18,12 +18,15 @@ export function ChatInput() {
     currentChatId, setCurrentChatId,
     setChats,
     memoryEnabled,
+    memoryContextSize,
+    ragChunkCount,
     addMessage,
     updateLastMessage,
     setStreaming,
     isStreaming,
     addTokens,
     setCurrentView,
+    projects,
   } = useAppStore();
 
   const [text, setText] = useState("");
@@ -40,11 +43,19 @@ export function ChatInput() {
     return () => window.removeEventListener("rag-set-input", handler);
   }, []);
 
+  const currentProject = projects.find((p) => p.id === currentProjectId);
+  const docCount = currentProject?.doc_chunks ?? 0;
+  const needsDocs = currentMode === "rag" || currentMode === "wiki";
+  const noDocsWarning = needsDocs && docCount === 0;
+
   const submit = useCallback(async () => {
     const q = text.trim();
     if (!q || isStreaming) return;
     if (!currentProjectId) {
       alert("Select or create a project first.");
+      return;
+    }
+    if ((currentMode === "rag" || currentMode === "wiki") && (projects.find(p => p.id === currentProjectId)?.doc_chunks ?? 0) === 0) {
       return;
     }
 
@@ -104,6 +115,8 @@ export function ChatInput() {
         currentMode,
         memoryEnabled,
         (srcs) => { sources = srcs; },
+        ragChunkCount,
+        memoryContextSize,
       );
 
       for await (const token of gen) {
@@ -128,6 +141,7 @@ export function ChatInput() {
       }
     }
   }, [text, isStreaming, currentMode, currentModelId, currentProjectId, currentChatId, memoryEnabled,
+      memoryContextSize, ragChunkCount, projects,
       addMessage, updateLastMessage, setStreaming, addTokens, setCurrentChatId, setChats, setCurrentView]);
 
   const handleKey = (e: React.KeyboardEvent) => {
@@ -193,9 +207,9 @@ export function ChatInput() {
             <button
               className="btn-primary"
               onClick={() => void submit()}
-              disabled={!text.trim() || !currentProjectId}
+              disabled={!text.trim() || !currentProjectId || noDocsWarning}
               style={{ padding: "6px 10px", borderRadius: 9, display: "flex", alignItems: "center", gap: 4 }}
-              title="Send (Enter)"
+              title={noDocsWarning ? "Upload documents first" : "Send (Enter)"}
             >
               <Send size={13} />
             </button>
@@ -203,9 +217,28 @@ export function ChatInput() {
         </div>
       </div>
 
+      {noDocsWarning && (
+        <div style={{
+          marginTop: 6, padding: "7px 10px",
+          background: "hsl(38 92% 52% / .12)",
+          border: "1px solid hsl(38 92% 52% / .4)",
+          borderRadius: 8, fontSize: ".78rem",
+          color: "hsl(38 80% 60%)",
+          display: "flex", alignItems: "center", gap: 8,
+        }}>
+          <span>⚠</span>
+          <span>No documents in this project.</span>
+          <button
+            style={{ marginLeft: "auto", fontSize: ".76rem", color: "hsl(var(--primary))", background: "none", border: "none", cursor: "pointer", padding: 0 }}
+            onClick={() => setCurrentView("knowledge")}
+          >
+            Go to Data Source →
+          </button>
+        </div>
+      )}
       <div style={{ marginTop: 5, fontSize: ".66rem", color: "hsl(var(--text-faint))", display: "flex", justifyContent: "space-between" }}>
         <span>Enter to send · Shift+Enter for newline</span>
-        {currentProjectId && !currentChatId && (
+        {currentProjectId && !currentChatId && !noDocsWarning && (
           <span style={{ color: "hsl(var(--text-faint))" }}>A new chat will be created on send</span>
         )}
       </div>

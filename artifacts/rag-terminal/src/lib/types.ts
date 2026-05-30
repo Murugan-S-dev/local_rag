@@ -1,7 +1,7 @@
 export type ChatMode = "rag" | "wiki" | "chat";
 
 export type MainTheme = "dark" | "light" | "midnight" | "sepia";
-export type AccentTheme = "green" | "blue" | "purple" | "amber" | "rose" | "cyan" | "teal" | "indigo" | "orange" | "pink";
+export type AccentTheme = "green" | "blue" | "purple" | "amber" | "rose" | "cyan" | "teal" | "indigo" | "orange" | "pink" | "custom";
 export type FontTheme = "inter" | "system" | "mono" | "serif" | "rounded";
 
 export interface Model {

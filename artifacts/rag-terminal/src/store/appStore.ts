@@ -60,6 +60,14 @@ interface AppStore {
   setAutoCompileWiki: (v: boolean) => void;
   showSources: boolean;
   setShowSources: (v: boolean) => void;
+  // Chat tuning
+  memoryContextSize: number;
+  setMemoryContextSize: (v: number) => void;
+  ragChunkCount: number;
+  setRagChunkCount: (v: number) => void;
+  // Custom accent
+  customAccentHsl: string;
+  setCustomAccentHsl: (h: string) => void;
 }
 
 export const useAppStore = create<AppStore>()(
@@ -118,7 +126,12 @@ export const useAppStore = create<AppStore>()(
       },
       accentTheme: "green",
       setAccentTheme: (accentTheme) => {
-        document.documentElement.setAttribute("data-accent", accentTheme);
+        if (accentTheme !== "custom") {
+          document.documentElement.setAttribute("data-accent", accentTheme);
+          document.documentElement.style.removeProperty("--primary");
+          document.documentElement.style.removeProperty("--primary-hover");
+          document.documentElement.style.removeProperty("--ring");
+        }
         set({ accentTheme });
       },
       fontTheme: "inter",
@@ -133,6 +146,21 @@ export const useAppStore = create<AppStore>()(
       setAutoCompileWiki: (autoCompileWiki) => set({ autoCompileWiki }),
       showSources: true,
       setShowSources: (showSources) => set({ showSources }),
+
+      memoryContextSize: 6,
+      setMemoryContextSize: (memoryContextSize) => set({ memoryContextSize }),
+      ragChunkCount: 5,
+      setRagChunkCount: (ragChunkCount) => set({ ragChunkCount }),
+
+      customAccentHsl: "215 90% 58%",
+      setCustomAccentHsl: (customAccentHsl) => {
+        document.documentElement.style.setProperty("--primary", customAccentHsl);
+        const parts = customAccentHsl.split(/[\s%]+/).map(Number);
+        const [h, s, l] = parts;
+        document.documentElement.style.setProperty("--primary-hover", `${h} ${s}% ${Math.min(l + 8, 92)}%`);
+        document.documentElement.style.setProperty("--ring", `${h} ${s}% ${Math.min(l + 10, 92)}% / .35`);
+        set({ customAccentHsl, accentTheme: "custom" });
+      },
     }),
     {
       name: "rag-terminal-v3",
@@ -160,6 +188,9 @@ export const useAppStore = create<AppStore>()(
         showSources: s.showSources,
         sidebarOpen: s.sidebarOpen,
         currentProjectId: s.currentProjectId,
+        memoryContextSize: s.memoryContextSize,
+        ragChunkCount: s.ragChunkCount,
+        customAccentHsl: s.customAccentHsl,
       }),
     },
   ),

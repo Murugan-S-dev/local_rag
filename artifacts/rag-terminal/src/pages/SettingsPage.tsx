@@ -88,12 +88,39 @@ const FONTS: { id: FontTheme; label: string; family: string }[] = [
   { id: "rounded", label: "Rounded", family: "Nunito, sans-serif" },
 ];
 
+function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
+  const rn = r / 255, gn = g / 255, bn = b / 255;
+  const max = Math.max(rn, gn, bn), min = Math.min(rn, gn, bn);
+  let h = 0, s = 0;
+  const l = (max + min) / 2;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case rn: h = ((gn - bn) / d + (gn < bn ? 6 : 0)) / 6; break;
+      case gn: h = ((bn - rn) / d + 2) / 6; break;
+      case bn: h = ((rn - gn) / d + 4) / 6; break;
+    }
+  }
+  return [Math.round(h * 360), Math.round(s * 100), Math.round(l * 100)];
+}
+
 function AppearanceTab() {
   const {
     mainTheme, setMainTheme,
     accentTheme, setAccentTheme,
     fontTheme, setFontTheme,
+    setCustomAccentHsl,
   } = useAppStore();
+
+  const [rgb, setRgb] = useState<[number, number, number]>([99, 102, 241]);
+
+  const previewColor = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+
+  const applyCustom = () => {
+    const [h, s, l] = rgbToHsl(...rgb);
+    setCustomAccentHsl(`${h} ${s}% ${l}%`);
+  };
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 24, maxWidth: 520 }}>
@@ -130,10 +157,55 @@ function AppearanceTab() {
               onClick={() => setAccentTheme(a.id)}
             />
           ))}
+          <button
+            className={`swatch${accentTheme === "custom" ? " chosen" : ""}`}
+            style={{
+              background: "conic-gradient(red,yellow,lime,cyan,blue,magenta,red)",
+              borderRadius: "50%",
+            }}
+            title="Custom color"
+            onClick={() => applyCustom()}
+          />
         </div>
         <p style={{ fontSize: ".75rem", color: "hsl(var(--text-faint))", marginTop: 6 }}>
-          Current: <span style={{ color: "hsl(var(--primary))", fontWeight: 600 }}>{ACCENTS.find((a) => a.id === accentTheme)?.label}</span>
+          Current: <span style={{ color: "hsl(var(--primary))", fontWeight: 600 }}>
+            {accentTheme === "custom" ? "Custom" : (ACCENTS.find((a) => a.id === accentTheme)?.label ?? accentTheme)}
+          </span>
         </p>
+
+        <div style={{ marginTop: 14, padding: "12px 14px", borderRadius: 10, background: "hsl(var(--surface-2))", border: "1px solid hsl(var(--border))" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
+            <div style={{ width: 36, height: 36, borderRadius: 8, background: previewColor, flexShrink: 0, border: "2px solid hsl(var(--border))" }} />
+            <div>
+              <div style={{ fontSize: ".8rem", fontWeight: 600 }}>Custom Color</div>
+              <div style={{ fontSize: ".72rem", color: "hsl(var(--text-faint))" }}>{previewColor}</div>
+            </div>
+            <button
+              className="btn-primary"
+              style={{ marginLeft: "auto", padding: "5px 12px", fontSize: ".78rem" }}
+              onClick={applyCustom}
+            >
+              Apply
+            </button>
+          </div>
+          {(["R", "G", "B"] as const).map((ch, i) => (
+            <div key={ch} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+              <span style={{ fontSize: ".72rem", fontWeight: 700, width: 12, color: ch === "R" ? "#f87171" : ch === "G" ? "#4ade80" : "#60a5fa" }}>{ch}</span>
+              <input
+                type="range" min={0} max={255}
+                value={rgb[i]}
+                onChange={(e) => setRgb((prev) => { const n = [...prev] as [number,number,number]; n[i] = +e.target.value; return n; })}
+                style={{ flex: 1, accentColor: i === 0 ? "#f87171" : i === 1 ? "#4ade80" : "#60a5fa" }}
+              />
+              <input
+                type="number" min={0} max={255}
+                value={rgb[i]}
+                onChange={(e) => setRgb((prev) => { const n = [...prev] as [number,number,number]; n[i] = Math.max(0, Math.min(255, +e.target.value)); return n; })}
+                style={{ width: 46, padding: "2px 6px", fontSize: ".78rem", borderRadius: 6, border: "1px solid hsl(var(--border))", background: "hsl(var(--surface))", color: "hsl(var(--text))", textAlign: "center" }}
+              />
+            </div>
+          ))}
+        </div>
       </Section>
 
       <Section title="Font">
@@ -158,11 +230,37 @@ function AppearanceTab() {
 
 /* ─── Chat options ────────────────────────────────────────────────────────── */
 
+function SliderRow({ label, sub, value, min, max, onChange }: {
+  label: string; sub: string; value: number; min: number; max: number; onChange: (v: number) => void;
+}) {
+  return (
+    <div className="card" style={{ padding: "11px 14px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+        <div>
+          <div style={{ fontSize: ".84rem", fontWeight: 600 }}>{label}</div>
+          <div style={{ fontSize: ".72rem", color: "hsl(var(--text-faint))", marginTop: 1 }}>{sub}</div>
+        </div>
+        <span style={{ fontSize: ".9rem", fontWeight: 700, color: "hsl(var(--primary))", minWidth: 28, textAlign: "right" }}>{value}</span>
+      </div>
+      <input
+        type="range" min={min} max={max} value={value}
+        onChange={(e) => onChange(+e.target.value)}
+        style={{ width: "100%", accentColor: "hsl(var(--primary))" }}
+      />
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: ".68rem", color: "hsl(var(--text-faint))", marginTop: 2 }}>
+        <span>{min}</span><span>{max}</span>
+      </div>
+    </div>
+  );
+}
+
 function ChatTab() {
   const {
     memoryEnabled, setMemoryEnabled,
     autoCompileWiki, setAutoCompileWiki,
     showSources, setShowSources,
+    memoryContextSize, setMemoryContextSize,
+    ragChunkCount, setRagChunkCount,
   } = useAppStore();
 
   return (
@@ -170,9 +268,24 @@ function ChatTab() {
       <p style={{ fontSize: ".82rem", color: "hsl(var(--text-muted))", margin: "0 0 4px" }}>
         Configure how the chat assistant behaves.
       </p>
-      <ToggleRow label="Memory context" sub="Inject last 6 turns into prompts for continuity" value={memoryEnabled} onChange={setMemoryEnabled} />
+      <ToggleRow label="Memory context" sub="Inject recent turns into prompts for continuity" value={memoryEnabled} onChange={setMemoryEnabled} />
       <ToggleRow label="Show sources" sub="Display document citations below AI answers" value={showSources} onChange={setShowSources} />
       <ToggleRow label="Auto-compile wiki" sub="Automatically compile wiki pages after document uploads" value={autoCompileWiki} onChange={setAutoCompileWiki} />
+
+      <SliderRow
+        label="Memory Context Turns"
+        sub="How many recent conversation turns to inject into context"
+        value={memoryContextSize}
+        min={2} max={20}
+        onChange={setMemoryContextSize}
+      />
+      <SliderRow
+        label="RAG Chunk Retrieval"
+        sub="Number of document chunks retrieved per query"
+        value={ragChunkCount}
+        min={1} max={20}
+        onChange={setRagChunkCount}
+      />
     </div>
   );
 }
@@ -195,7 +308,7 @@ function ApiKeysTab() {
     { id: "openai",      label: "OpenAI",          envKey: "OPENAI_API_KEY",      url: "https://platform.openai.com/api-keys" },
     { id: "anthropic",   label: "Anthropic",        envKey: "ANTHROPIC_API_KEY",   url: "https://console.anthropic.com/keys" },
     { id: "google",      label: "Google",           envKey: "GOOGLE_API_KEY",      url: "https://aistudio.google.com/app/apikey" },
-    { id: "groq",        label: "Groq",             envKey: "GROQ_API_KEY",        url: "https://console.groq.com/keys" },
+    { id: "xai",         label: "xAI (Grok)",       envKey: "XAI_API_KEY",         url: "https://console.x.ai" },
     { id: "deepseek",    label: "DeepSeek",         envKey: "DEEPSEEK_API_KEY",    url: "https://platform.deepseek.com/api_keys" },
     { id: "moonshot",    label: "Kimi (Moonshot)",  envKey: "MOONSHOT_API_KEY",    url: "https://platform.moonshot.cn/console/api-keys" },
     { id: "qwen",        label: "Qwen (DashScope)", envKey: "DASHSCOPE_API_KEY",   url: "https://dashscope.aliyuncs.com/", note: "Alibaba DashScope" },
@@ -224,6 +337,7 @@ function ApiKeysTab() {
             label={p.label}
             envKey={p.envKey}
             isSet={info?.set ?? false}
+            hint={info?.hint}
             onSave={(val) => saveMut.mutate({ k: p.envKey, v: val })}
             onClear={() => clearMut.mutate({ k: p.envKey })}
             saving={saveMut.isPending}
@@ -237,8 +351,8 @@ function ApiKeysTab() {
   );
 }
 
-function KeyField({ label, envKey, isSet, onSave, onClear, saving, clearing, url, note }: {
-  label: string; envKey: string; isSet: boolean;
+function KeyField({ label, envKey, isSet, hint, onSave, onClear, saving, clearing, url, note }: {
+  label: string; envKey: string; isSet: boolean; hint?: string;
   onSave: (v: string) => void; onClear: () => void;
   saving: boolean; clearing: boolean; url: string; note?: string;
 }) {
@@ -271,6 +385,7 @@ function KeyField({ label, envKey, isSet, onSave, onClear, saving, clearing, url
             <>
               <CheckCircle size={13} style={{ color: "#22c55e" }} />
               <span style={{ fontSize: ".72rem", color: "#22c55e" }}>Set</span>
+              {hint && <span style={{ fontSize: ".7rem", fontFamily: "monospace", color: "hsl(var(--text-faint))", background: "hsl(var(--surface-2))", padding: "1px 5px", borderRadius: 4 }}>{hint}</span>}
               <button
                 className="btn-icon"
                 style={{ padding: "2px 6px", fontSize: ".68rem", color: "#ef4444", border: "1px solid hsl(var(--border))", borderRadius: 6, marginLeft: 2 }}

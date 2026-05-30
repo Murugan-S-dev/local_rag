@@ -114,6 +114,8 @@ export async function* streamChat(
   mode: ChatMode,
   memoryEnabled: boolean,
   onSources: (sources: import("./types").Source[]) => void,
+  chunkCount = 5,
+  memoryContextSize = 6,
 ): AsyncGenerator<string> {
   const res = await fetch(`${BASE}/chat`, {
     method: "POST",
@@ -125,6 +127,8 @@ export async function* streamChat(
       model_id: modelId,
       mode,
       memory_enabled: memoryEnabled,
+      chunk_count: chunkCount,
+      memory_context_size: memoryContextSize,
     }),
   });
   if (!res.ok || !res.body) throw new Error(`Chat failed: ${res.statusText}`);
@@ -214,7 +218,7 @@ export const importWiki = (sourceProjectId: string, targetProjectId: string, pag
 
 // ── Settings ───────────────────────────────────────────────────────────────────
 export const fetchSettings = () =>
-  get<{ api_keys: Record<string, { env_var: string; set: boolean }>; ollama_url: string; tavily_set: boolean }>(
+  get<{ api_keys: Record<string, { env_var: string; set: boolean; hint?: string }>; ollama_url: string; tavily_set: boolean }>(
     "/settings",
   );
 export const updateSetting = (key: string, value: string) =>

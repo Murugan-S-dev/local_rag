@@ -53,10 +53,15 @@ export function TopBar() {
   const currentChat = chats.find((c) => c.id === currentChatId);
 
   const providerColor = (provider: string) => {
-    if (provider === "openai") return "#10a37f";
+    if (provider === "openai")    return "#10a37f";
     if (provider === "anthropic") return "#d97706";
-    if (provider === "google") return "#4285f4";
-    if (provider === "groq") return "#f97316";
+    if (provider === "google")    return "#4285f4";
+    if (provider === "xai")       return "#9b59b6";
+    if (provider === "deepseek")  return "#2563eb";
+    if (provider === "moonshot")  return "#0ea5e9";
+    if (provider === "qwen")      return "#f59e0b";
+    if (provider === "openrouter")return "#e11d48";
+    if (provider === "huggingface")return "#ffcc00";
     return "#22c55e";
   };
 
@@ -146,7 +151,7 @@ export function TopBar() {
                 No models available. Add API keys in Settings.
               </div>
             )}
-            {["ollama", "openai", "anthropic", "google", "groq"].map((provider) => {
+            {Array.from(new Set(availableModels.map((m) => m.provider))).map((provider) => {
               const group = availableModels.filter((m) => m.provider === provider);
               if (!group.length) return null;
               return (

@@ -72,12 +72,14 @@ def build_llm(model_cfg: ModelConfig, streaming: bool = True):
         from langchain_google_genai import ChatGoogleGenerativeAI
         return ChatGoogleGenerativeAI(model=model_cfg.id, google_api_key=key,
                                       temperature=0.1, streaming=streaming)
-    if p == "groq":
-        key = get_api_key("groq")
+    if p == "xai":
+        key = get_api_key("xai")
         if not key:
-            raise RuntimeError("Groq API key missing — add it in Settings.")
-        from langchain_groq import ChatGroq
-        return ChatGroq(model=model_cfg.id, api_key=key, temperature=0.1, streaming=streaming)
+            raise RuntimeError("xAI (Grok) API key missing — add it in Settings.")
+        from langchain_openai import ChatOpenAI
+        return ChatOpenAI(model=model_cfg.id, api_key=key,
+                          base_url="https://api.x.ai/v1",
+                          temperature=0.1, streaming=streaming)
 
     if p == "deepseek":
         key = get_api_key("deepseek")

@@ -156,6 +156,8 @@ class ChatRequest(BaseModel):
     model_id: str = "phi4"
     mode: str = "rag"
     memory_enabled: bool = True
+    chunk_count: int = 5
+    memory_context_size: int = 6
 
 class WikiImportRequest(BaseModel):
     source_project_id: str
@@ -390,7 +392,7 @@ async def chat(req: ChatRequest):
             if req.memory_enabled and len(history) >= 2:
                 try:
                     from memory import build_memory_context
-                    memory_ctx = build_memory_context(history, max_turns=6)
+                    memory_ctx = build_memory_context(history, max_turns=req.memory_context_size)
                 except Exception:
                     pass
 
@@ -409,7 +411,7 @@ async def chat(req: ChatRequest):
                 from rag_core import build_rag_messages, build_llm
                 from langchain_core.messages import HumanMessage, SystemMessage
                 from config import get_model
-                wiki_docs = search_wiki(req.query, n_results=5, collection_name=wiki_col)
+                wiki_docs = search_wiki(req.query, n_results=req.chunk_count, collection_name=wiki_col)
                 if wiki_docs:
                     context = "\n\n---\n\n".join(d["text"] for d in wiki_docs[:5])
                     sources = [{"title": d.get("metadata", {}).get("title", "Wiki"),
@@ -436,7 +438,7 @@ async def chat(req: ChatRequest):
                 from rag_core import build_rag_messages, build_llm, build_context
                 from langchain_core.messages import HumanMessage, SystemMessage
                 from config import get_model
-                docs = hybrid_retrieve(req.query, n_results=5, collection_name=col)
+                docs = hybrid_retrieve(req.query, n_results=req.chunk_count, collection_name=col)
                 if docs:
                     context = build_context(docs)
                 else:
@@ -644,7 +646,8 @@ async def get_settings():
     keys = {}
     for provider, env_var in API_KEY_ENV_VARS.items():
         val = os.getenv(env_var, "")
-        keys[provider] = {"env_var": env_var, "set": bool(val)}
+        hint = f"...{val[-4:]}" if len(val) >= 8 else None
+        keys[provider] = {"env_var": env_var, "set": bool(val), "hint": hint}
     return {
         "api_keys": keys,
         "ollama_url": os.getenv("OLLAMA_BASE_URL", OLLAMA_BASE_URL),

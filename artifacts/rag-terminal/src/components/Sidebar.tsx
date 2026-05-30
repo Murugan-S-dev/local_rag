@@ -99,9 +99,8 @@ export function Sidebar() {
   };
 
   const handleSelectChat = (chatId: string) => {
-    if (chatId === currentChatId) return;
     setCurrentChatId(chatId);
-    clearMessages();
+    if (chatId !== currentChatId) clearMessages();
     setCurrentView("chat");
   };
 

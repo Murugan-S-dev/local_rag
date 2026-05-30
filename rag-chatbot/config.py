@@ -109,8 +109,8 @@ CLOUD_MODELS: list[ModelConfig] = [
     ModelConfig("gemini-2.0-flash",        "Gemini 2.0 Flash",    "google",      ["Cloud", "Fast"],         1048576, True),
     ModelConfig("gemini-2.0-pro",          "Gemini 2.0 Pro",      "google",      ["Cloud", "Best Quality"], 1048576, True),
     # Groq
-    ModelConfig("llama-3.3-70b-versatile", "Llama 3.3 70B (Groq)","groq",        ["Cloud", "Fast"],         32768,  True),
-    ModelConfig("mixtral-8x7b-32768",      "Mixtral 8x7B (Groq)", "groq",        ["Cloud", "Fast"],         32768,  True),
+    ModelConfig("grok-beta",               "Grok Beta (xAI)",     "xai",         ["Cloud", "Balanced"],     131072, True),
+    ModelConfig("grok-2-1212",             "Grok 2 (xAI)",        "xai",         ["Cloud", "Best Quality"], 131072, True),
     # DeepSeek
     ModelConfig("deepseek-chat",           "DeepSeek Chat",       "deepseek",    ["Cloud", "Reasoning"],    64000,  True),
     ModelConfig("deepseek-reasoner",       "DeepSeek Reasoner",   "deepseek",    ["Cloud", "Reasoning"],    64000,  True),
@@ -180,7 +180,7 @@ API_KEY_ENV_VARS = {
     "openai":       "OPENAI_API_KEY",
     "anthropic":    "ANTHROPIC_API_KEY",
     "google":       "GOOGLE_API_KEY",
-    "groq":         "GROQ_API_KEY",
+    "xai":          "XAI_API_KEY",
     "deepseek":     "DEEPSEEK_API_KEY",
     "moonshot":     "MOONSHOT_API_KEY",
     "qwen":         "DASHSCOPE_API_KEY",
